@@ -13,7 +13,18 @@
             $data["username"] = $_POST["username"];
             $data["password"] = $_POST["password"];
             
-            $result = parent::callAPI("signin", $data);
+            $resultAPI = parent::callAPI("signin", $data);
+
+            if ($resultAPI == "INVALID_USERNAME_PASSWORD") {
+	            $result = $resultAPI;
+            }
+            else {
+	            // Pour voir les informations retournées : var_dump($result);exit;
+	            $key = $resultAPI->key;
+                $_SESSION["key"] = $key;
+            }
+
+
             return compact("result");
         }
     }
