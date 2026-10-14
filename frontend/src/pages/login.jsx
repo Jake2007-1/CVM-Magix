@@ -25,11 +25,8 @@ export default function Login() {
               }
               else{
                 navigate("/lobby");
-              }
-              
-                  
+              } 
           })
-
     }
     return  <div>
               {
