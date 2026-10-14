@@ -19,7 +19,6 @@
 	            $result = $resultAPI;
             }
             else {
-	            // Pour voir les informations retournées : var_dump($result);exit;
 	            $key = $resultAPI->key;
                 $_SESSION["key"] = $key;
             }

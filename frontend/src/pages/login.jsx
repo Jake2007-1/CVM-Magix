@@ -28,25 +28,30 @@ export default function Login() {
               } 
           })
     }
-    return  <div>
-              {
-                showErrorMessage ?
-                <div>
-                  Erreur d'authentification
-                </div>
-                :
-                null
-              }
-              <form onSubmit={handleSubmit} >
-                <div>
-                  Nom d'utilisateur : <input type="text" name="username" className="border" required={true} onChange={evt => {setData({...data, username : evt.target.value})}}/>
-                </div>
-                <div>
-                  Mot de passe : <input type="password" name="password" className="border" required={true} onChange={evt => {setData({...data, password : evt.target.value})}} />
-                </div>
-                <div>
-                  <button>Connecter</button>
-                </div>
-              </form>
+    return (
+        <div className="min-h-screen flex items-center justify-center">
+            <div className="border border-gray-400 p-6 rounded-lg shadow-sm">
+                {
+                  showErrorMessage ?
+                  <div className="text-red-500 mb-4 text-center">
+                    Erreur d'authentification
+                  </div>
+                  :
+                  null
+                }
+                <form onSubmit={handleSubmit} className="flex flex-col items-center">
+                  <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2">
+                    <label htmlFor="username" className="text-right">Nom d'utilisateur :</label>
+                    <input id="username" type="text" name="username" className="border px-1" required={true} onChange={evt => {setData({...data, username : evt.target.value})}}/>
+
+                    <label htmlFor="password" className="text-right">Mot de passe :</label>
+                    <input id="password" type="password" name="password" className="border px-1" required={true} onChange={evt => {setData({...data, password : evt.target.value})}} />
+                  </div>
+                  <div className="mt-4">
+                    <button className="border px-4 py-1 rounded cursor-pointer">Connecter</button>
+                  </div>
+                </form>
             </div>
+        </div>
+    );
 }
