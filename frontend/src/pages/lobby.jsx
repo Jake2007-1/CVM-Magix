@@ -139,28 +139,30 @@ export default function Lobby() {
                         <div className="p-2 rounded-lg bg-stone-900/50 border border-amber-900/30 text-amber-200/70 italic text-center text-[11px]">
                             Bienvenue dans le grand hall. L'espace de discussion s'animera bientôt...
                         </div>
+                                        
                     </div>
 
-                    {/* Champ de saisie du tchat */}
-                    <div className="p-2 bg-stone-900/70 border-t border-amber-500/20 flex gap-2">
-                        <input 
-                            type="text" 
-                            disabled={true}
-                            placeholder="Envoyer un message au lobby..."
-                            className="flex-1 px-3 py-1.5 rounded-lg bg-stone-950/80 border border-amber-900/40 text-stone-300 text-xs placeholder-stone-500 focus:outline-none disabled:opacity-60 cursor-not-allowed"
-                        />
-                        <button 
-                            type="button" 
-                            disabled={true}
-                            className="px-3 py-1.5 rounded-lg bg-amber-600/30 border border-amber-500/30 text-amber-200/50 text-xs font-magix uppercase tracking-wider cursor-not-allowed"
-                        >
-                            Envoi
-                        </button>
-                    </div>
+                    <form action="" method="post">
+                        {/* Champ de saisie du tchat */}
+                        <div className="p-2 bg-stone-900/70 border-t border-amber-500/20 flex gap-2">
+                            <input 
+                                type="text" 
+                                placeholder="Envoyer un message au lobby..."
+                                name="message"
+                                className="flex-1 px-3 py-1.5 rounded-lg bg-stone-950/80 border border-amber-900/40 text-stone-300 text-xs placeholder-stone-500 focus:outline-none disabled:opacity-60 cursor-not-allowed"
+                            />
+                            <button 
+                                type="button" 
+                                className="px-3 py-1.5 rounded-lg bg-amber-600/30 border border-amber-500/30 text-amber-200/50 text-xs font-magix uppercase tracking-wider cursor-not-allowed"
+                            >
+                                Envoi
+                            </button>
+                            
+                        </div>
+                    </form>
                 </div>
             </footer>
         </div>
     );
 }
-
 

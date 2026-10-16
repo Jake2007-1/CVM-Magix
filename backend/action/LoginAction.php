@@ -21,6 +21,7 @@
             else {
 	            $key = $resultAPI->key;
                 $_SESSION["key"] = $key;
+                $_SESSION["visibility"] = CommonAction::$VISIBILITY_MEMBER;
             }
 
 
