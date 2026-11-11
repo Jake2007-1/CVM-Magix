@@ -5,9 +5,31 @@ import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 export default function Lobby() {
     const navigate = useNavigate();
     const [showErrorMessage, setShowErrorMessage] = useState(false);
+    const [isSuccess, setIsSuccess] = useState(false);
     const [key, setKey] = useState("");
     const chatRef = useRef(null);
 
+    const handleGamePVP = evt => {
+      evt.preventDefault();
+      let formData = new FormData();
+      formData.append("type", "PVP");
+
+      fetch("/api/game.php", {
+              method: "POST",
+              body: formData,
+          })
+          .then(reponse => reponse.json())
+          .then(result => {
+              if (result === "JOINED_PVP") {
+                  setIsSuccess(true);
+                  setTimeout(() => {
+                      navigate("/gamePVP");
+                  }, 1000);
+              } else {
+                  setShowErrorMessage(true);
+              } 
+          })
+    };
     useEffect(() => {
         fetch("/api/lobby.php")
             .then(reponse => reponse.json())
@@ -102,6 +124,7 @@ export default function Lobby() {
                         <button 
                             type="button"
                             className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-stone-950 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:via-yellow-300 hover:to-amber-300 border-2 border-amber-300/70 shadow-[0_0_25px_rgba(245,158,11,0.5),0_0_50px_rgba(245,158,11,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.8),0_0_60px_rgba(245,158,11,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
+                            onClick={handleGamePVP}
                         >
                             Jouer
                         </button>
