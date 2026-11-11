@@ -15,15 +15,14 @@
             
             $resultAPI = parent::callAPI("signin", $data);
 
-            if ($resultAPI == "INVALID_USERNAME_PASSWORD") {
-	            $result = $resultAPI;
+            if ($resultAPI == "INVALID_USERNAME_PASSWORD" ) {
+	            $result = "INVALID_USERNAME_PASSWORD";
             }
             else {
 	            $key = $resultAPI->key;
                 $_SESSION["key"] = $key;
                 $_SESSION["visibility"] = CommonAction::$VISIBILITY_MEMBER;
             }
-
 
             return compact("result");
         }

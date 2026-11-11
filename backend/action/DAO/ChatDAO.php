@@ -1,6 +1,6 @@
 <?php
     require_once("action/DAO/Connection.php");
-    class AnswerDAO {
+    class ChatDAO {
         public static function getChats() {
             $result = null;
 

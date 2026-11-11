@@ -1,10 +1,55 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 
 export default function Lobby() {
     const navigate = useNavigate();
     const [showErrorMessage, setShowErrorMessage] = useState(false);
+    const [key, setKey] = useState("");
+    const chatRef = useRef(null);
+
+    useEffect(() => {
+        fetch("/api/lobby.php")
+            .then(reponse => reponse.json())
+            .then(result => {
+                if (result && result !== "INVALID_KEY") {
+                    setKey(result);
+                } else if (result?.key) {
+                    setKey(result.key);
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    const applyStyles = () => {
+        let styles = {
+            fontColor : "#fef3c7",
+            backgroundColor : "rgba(20, 16, 13, 0.85)",
+            fontGoogleName : "Cinzel",
+            fontSize : "13px",
+            hideIcons : false,
+            inputBackgroundColor : "rgba(28, 25, 23, 0.95)",
+            inputFontColor : "#fef3c7",
+            height : "240px",
+            padding: "6px",
+            memberListFontColor : "#fbbf24",
+            borderColor : "rgba(217, 119, 6, 0.4)",
+            memberListBackgroundColor : "rgba(12, 10, 9, 0.95)",
+            hideScrollBar: true,
+        };
+
+        setTimeout(() => {
+            if (chatRef.current?.contentWindow) {
+                chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
+            }
+        }, 100);
+
+        setTimeout(() => {
+            if (chatRef.current?.contentWindow) {
+                chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
+            }
+        }, 500);
+    };
 
     const handleLogout = () => {
         fetch("/api/logout.php")
@@ -108,7 +153,7 @@ export default function Lobby() {
                     )}
                 </div>
 
-                {/* Bouton Quitter (Déconnecter) placé en haut à droite */}
+              
                 <div className="pointer-events-auto">
                     <button 
                         type="button"
@@ -120,46 +165,19 @@ export default function Lobby() {
                 </div>
             </header>
 
-            {/* Bas de l'écran : Espace réservé pour le futur Tchat au centre / bas */}
-            <footer className="relative z-30 p-4 flex justify-center pointer-events-none">
-                <div className="pointer-events-auto w-full max-w-lg md:max-w-xl bg-stone-950/80 backdrop-blur-md border border-amber-500/30 rounded-2xl shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.15)] flex flex-col overflow-hidden">
-                    {/* En-tête du tchat */}
-                    <div className="px-4 py-2 bg-stone-900/70 border-b border-amber-500/20 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="font-magix text-xs font-semibold uppercase tracking-wider text-amber-200/90">
-                                Salon des Mages
-                            </span>
-                        </div>
-                        <span className="text-[10px] text-stone-400 font-mono">Tchat</span>
-                    </div>
-
-                    {/* Zone des messages (future intégration) */}
-                    <div className="h-28 sm:h-32 p-3 flex flex-col justify-end text-xs text-stone-400 space-y-1.5 overflow-y-auto">
-                        <div className="p-2 rounded-lg bg-stone-900/50 border border-amber-900/30 text-amber-200/70 italic text-center text-[11px]">
-                            Bienvenue dans le grand hall. L'espace de discussion s'animera bientôt...
-                        </div>
-                                        
-                    </div>
-
-                    <form action="" method="post">
-                        {/* Champ de saisie du tchat */}
-                        <div className="p-2 bg-stone-900/70 border-t border-amber-500/20 flex gap-2">
-                            <input 
-                                type="text" 
-                                placeholder="Envoyer un message au lobby..."
-                                name="message"
-                                className="flex-1 px-3 py-1.5 rounded-lg bg-stone-950/80 border border-amber-900/40 text-stone-300 text-xs placeholder-stone-500 focus:outline-none disabled:opacity-60 cursor-not-allowed"
-                            />
-                            <button 
-                                type="button" 
-                                className="px-3 py-1.5 rounded-lg bg-amber-600/30 border border-amber-500/30 text-amber-200/50 text-xs font-magix uppercase tracking-wider cursor-not-allowed"
-                            >
-                                Envoi
-                            </button>
-                            
-                        </div>
-                    </form>
+            
+            <footer className="relative z-30 pb-3 px-4 flex justify-center pointer-events-none">
+                <div className="pointer-events-auto rounded-2xl overflow-hidden border border-amber-500/30 shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.2)] backdrop-blur-md bg-stone-950/80">
+                        <iframe 
+                            ref={chatRef} 
+                            width={700} 
+                            height={240} 
+                            onLoad={applyStyles} 
+                            src={`https://magix.apps-de-cours.com/server/chat/${key}`}
+                            className="block border-none max-w-full"
+                            title="Chat Magix"
+                        />
+                   
                 </div>
             </footer>
         </div>

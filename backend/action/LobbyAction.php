@@ -9,17 +9,7 @@
         }
 
         protected function executeAction() {
-            $chats = "";
-            
-            if (!empty($_POST["message"])) {
-                ChatDAO::addChat($_POST["message"]);
-                header("location: lobby.php");
-                exit;
-            }
-
-
-            $chats = ChatDAO::getChats();
-
-            return compact("chats");
+            $result = $_SESSION["key"] ?? null;
+            return compact("result");
         }
     }
