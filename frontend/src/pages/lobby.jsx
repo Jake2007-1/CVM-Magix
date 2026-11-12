@@ -30,6 +30,27 @@ export default function Lobby() {
               } 
           })
     };
+    const handleGameTraining = evt => {
+      evt.preventDefault();
+      let formData = new FormData();
+      formData.append("type", "Training");
+
+      fetch("/api/game.php", {
+              method: "POST",
+              body: formData,
+          })
+          .then(reponse => reponse.json())
+          .then(result => {
+              if (result === "JOINED_TRAINING") {
+                  setIsSuccess(true);
+                  setTimeout(() => {
+                      navigate("/gameTraining");
+                  }, 1000);
+              } else {
+                  setShowErrorMessage(true);
+              } 
+          })
+    };
     useEffect(() => {
         fetch("/api/lobby.php")
             .then(reponse => reponse.json())
@@ -145,6 +166,7 @@ export default function Lobby() {
                         <button 
                             type="button"
                             className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-amber-200 bg-stone-950/85 hover:bg-stone-900 border-2 border-amber-500/60 hover:border-amber-400 shadow-[0_0_20px_rgba(0,0,0,0.8),0_0_25px_rgba(217,119,6,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md"
+                            onClick={handleGameTraining} 
                         >
                             Pratique
                         </button>
