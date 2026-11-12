@@ -4,15 +4,24 @@ import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 
 export default function Lobby() {
     const navigate = useNavigate();
-    const [showErrorMessage, setShowErrorMessage] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
+    const [_isSuccess, setIsSuccess] = useState(false);
+    const [zoomingTarget, setZoomingTarget] = useState(null); // 'pvp' | 'training' | null
     const [key, setKey] = useState("");
     const chatRef = useRef(null);
 
     const handleGamePVP = evt => {
       evt.preventDefault();
+      if (zoomingTarget) return;
+
+      setErrorMessage("");
+      setZoomingTarget("pvp");
+
       let formData = new FormData();
       formData.append("type", "PVP");
+
+      const startTime = Date.now();
+      const minAnimationTime = 1600;
 
       fetch("/api/game.php", {
               method: "POST",
@@ -20,20 +29,36 @@ export default function Lobby() {
           })
           .then(reponse => reponse.json())
           .then(result => {
-              if (result === "JOINED_PVP") {
+              if (result === "JOINED_PVP" || result === "CREATED_PVP") {
                   setIsSuccess(true);
+                  const elapsed = Date.now() - startTime;
+                  const remaining = Math.max(0, minAnimationTime - elapsed);
                   setTimeout(() => {
                       navigate("/gamePVP");
-                  }, 1000);
+                  }, remaining);
               } else {
-                  setShowErrorMessage(true);
+                  setZoomingTarget(null);
+                  setErrorMessage("Impossible de rejoindre la partie PVP");
               } 
           })
+          .catch(() => {
+              setZoomingTarget(null);
+              setErrorMessage("Erreur de connexion au serveur de jeu");
+          });
     };
+
     const handleGameTraining = evt => {
       evt.preventDefault();
+      if (zoomingTarget) return;
+
+      setErrorMessage("");
+      setZoomingTarget("training");
+
       let formData = new FormData();
       formData.append("type", "Training");
+
+      const startTime = Date.now();
+      const minAnimationTime = 1600;
 
       fetch("/api/game.php", {
               method: "POST",
@@ -43,13 +68,20 @@ export default function Lobby() {
           .then(result => {
               if (result === "JOINED_TRAINING") {
                   setIsSuccess(true);
+                  const elapsed = Date.now() - startTime;
+                  const remaining = Math.max(0, minAnimationTime - elapsed);
                   setTimeout(() => {
                       navigate("/gameTraining");
-                  }, 1000);
+                  }, remaining);
               } else {
-                  setShowErrorMessage(true);
+                  setZoomingTarget(null);
+                  setErrorMessage("Impossible de rejoindre l'entraînement");
               } 
           })
+          .catch(() => {
+              setZoomingTarget(null);
+              setErrorMessage("Erreur de connexion au serveur de jeu");
+          });
     };
     useEffect(() => {
         fetch("/api/lobby.php")
@@ -99,13 +131,13 @@ export default function Lobby() {
           .then(reponse => reponse.json())
           .then(result => {
               if (result == "INVALID_KEY") {
-                  setShowErrorMessage(true);
+                  setErrorMessage("Clé invalide lors de la déconnexion");
               } else {
                   navigate("/");
               }
           })
           .catch(() => {
-              setShowErrorMessage(true);
+              setErrorMessage("Erreur lors de la déconnexion");
           });
     };
 
@@ -114,10 +146,13 @@ export default function Lobby() {
             {/* Scène avec arrière-plan et boutons verrouillés sur les tables */}
             <div className="absolute inset-0 overflow-hidden flex items-center justify-center pointer-events-none">
                 <div 
-                    className="relative pointer-events-auto"
+                    className={`relative pointer-events-auto transition-transform duration-[1800ms] ease-in-out ${
+                        zoomingTarget ? "scale-[3.8]" : "scale-100"
+                    }`}
                     style={{
                         width: "max(100vw, calc(100vh * 1.75))",
                         height: "max(100vh, calc(100vw / 1.75))",
+                        transformOrigin: zoomingTarget === "pvp" ? "28.5% 67%" : zoomingTarget === "training" ? "73.5% 67%" : "center center",
                     }}
                 >
                     {/* Arrière-plan du lobby */}
@@ -132,7 +167,13 @@ export default function Lobby() {
 
                     {/* Bouton "Jouer" par-dessus la table de gauche */}
                     <div 
-                        className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 group"
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 group transition-all duration-300 ease-out ${
+                            zoomingTarget === "pvp" 
+                                ? "opacity-0 scale-75 pointer-events-none" 
+                                : zoomingTarget 
+                                    ? "pointer-events-none" 
+                                    : ""
+                        }`}
                         style={{ left: "28.5%", top: "67%" }}
                     >
                         {/* Halo lumineux au-dessus de la flamme de la table */}
@@ -144,7 +185,8 @@ export default function Lobby() {
 
                         <button 
                             type="button"
-                            className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-stone-950 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:via-yellow-300 hover:to-amber-300 border-2 border-amber-300/70 shadow-[0_0_25px_rgba(245,158,11,0.5),0_0_50px_rgba(245,158,11,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.8),0_0_60px_rgba(245,158,11,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
+                            disabled={!!zoomingTarget}
+                            className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-stone-950 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:via-yellow-300 hover:to-amber-300 border-2 border-amber-300/70 shadow-[0_0_25px_rgba(245,158,11,0.5),0_0_50px_rgba(245,158,11,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.8),0_0_60px_rgba(245,158,11,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer disabled:cursor-default"
                             onClick={handleGamePVP}
                         >
                             Jouer
@@ -153,7 +195,13 @@ export default function Lobby() {
 
                     {/* Bouton "Pratique" par-dessus la table de droite */}
                     <div 
-                        className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 group"
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 group transition-all duration-300 ease-out ${
+                            zoomingTarget === "training" 
+                                ? "opacity-0 scale-75 pointer-events-none" 
+                                : zoomingTarget 
+                                    ? "pointer-events-none" 
+                                    : ""
+                        }`}
                         style={{ left: "73.5%", top: "67%" }}
                     >
                         {/* Halo lumineux au-dessus de la flamme de la table */}
@@ -165,7 +213,8 @@ export default function Lobby() {
 
                         <button 
                             type="button"
-                            className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-amber-200 bg-stone-950/85 hover:bg-stone-900 border-2 border-amber-500/60 hover:border-amber-400 shadow-[0_0_20px_rgba(0,0,0,0.8),0_0_25px_rgba(217,119,6,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md"
+                            disabled={!!zoomingTarget}
+                            className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-amber-200 bg-stone-950/85 hover:bg-stone-900 border-2 border-amber-500/60 hover:border-amber-400 shadow-[0_0_20px_rgba(0,0,0,0.8),0_0_25px_rgba(217,119,6,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md disabled:cursor-default"
                             onClick={handleGameTraining} 
                         >
                             Pratique
@@ -174,8 +223,17 @@ export default function Lobby() {
                 </div>
             </div>
 
+            {/* Lueur dorée d'immersion vers la table lors du zoom */}
+            <div 
+                className={`absolute inset-0 bg-amber-400/20 pointer-events-none transition-opacity duration-[1000ms] ease-out z-20 ${
+                    zoomingTarget ? "opacity-100 delay-700" : "opacity-0"
+                }`}
+            />
+
             {/* En-tête : Titre Lobby au centre en haut et bouton Quitter */}
-            <header className="relative z-30 flex items-center justify-between p-4 sm:p-6 pointer-events-none">
+            <header className={`relative z-30 flex items-center justify-between p-4 sm:p-6 pointer-events-none transition-opacity duration-700 ${
+                zoomingTarget ? "opacity-0" : "opacity-100"
+            }`}>
                 {/* Espace gauche pour centrer parfaitement le titre */}
                 <div className="w-28 sm:w-36 hidden sm:block" />
 
@@ -190,39 +248,40 @@ export default function Lobby() {
                         <span className="h-px w-16 sm:w-24 bg-gradient-to-l from-transparent to-amber-400/60" />
                     </div>
 
-                    {showErrorMessage && (
+                    {errorMessage && (
                         <div className="mt-3 px-4 py-1.5 rounded-lg bg-red-950/85 border border-red-500/50 text-red-200 text-xs text-center shadow-lg flex items-center justify-center gap-2">
                             <span>⚠️</span>
-                            <span>Clé invalide lors de la déconnexion</span>
+                            <span>{errorMessage}</span>
                         </div>
                     )}
                 </div>
 
-              
                 <div className="pointer-events-auto">
                     <button 
                         type="button"
                         onClick={handleLogout}
-                        className="px-5 py-2 sm:px-6 sm:py-2.5 rounded-xl font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-red-200 bg-stone-950/85 hover:bg-red-950/70 border border-red-800/50 hover:border-red-500/80 shadow-[0_0_15px_rgba(0,0,0,0.6)] hover:shadow-[0_0_20px_rgba(239,68,68,0.35)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md flex items-center gap-2"
+                        disabled={!!zoomingTarget}
+                        className="px-5 py-2 sm:px-6 sm:py-2.5 rounded-xl font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-red-200 bg-stone-950/85 hover:bg-red-950/70 border border-red-800/50 hover:border-red-500/80 shadow-[0_0_15px_rgba(0,0,0,0.6)] hover:shadow-[0_0_20px_rgba(239,68,68,0.35)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-default"
                     >
                         <span>Quitter</span>
                     </button>
                 </div>
             </header>
 
-            
-            <footer className="relative z-30 pb-3 px-4 flex justify-center pointer-events-none">
+            {/* Bas de l'écran : Tchat iframe */}
+            <footer className={`relative z-30 pb-3 px-4 flex justify-center pointer-events-none transition-opacity duration-700 ${
+                zoomingTarget ? "opacity-0" : "opacity-100"
+            }`}>
                 <div className="pointer-events-auto rounded-2xl overflow-hidden border border-amber-500/30 shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.2)] backdrop-blur-md bg-stone-950/80">
-                        <iframe 
-                            ref={chatRef} 
-                            width={700} 
-                            height={240} 
-                            onLoad={applyStyles} 
-                            src={`https://magix.apps-de-cours.com/server/chat/${key}`}
-                            className="block border-none max-w-full"
-                            title="Chat Magix"
-                        />
-                   
+                    <iframe 
+                        ref={chatRef} 
+                        width={700} 
+                        height={240} 
+                        onLoad={applyStyles} 
+                        src={`https://magix.apps-de-cours.com/server/chat/${key}`}
+                        className="block border-none max-w-full"
+                        title="Chat Magix"
+                    />
                 </div>
             </footer>
         </div>
