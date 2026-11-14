@@ -23,7 +23,7 @@ export default function Lobby() {
       const startTime = Date.now();
       const minAnimationTime = 1600;
 
-      fetch("/api/game.php", {
+      fetch("/api/game-auto-match.php", {
               method: "POST",
               body: formData,
           })
@@ -55,12 +55,12 @@ export default function Lobby() {
       setZoomingTarget("training");
 
       let formData = new FormData();
-      formData.append("type", "Training");
+      formData.append("type", "TRAINING");
 
       const startTime = Date.now();
       const minAnimationTime = 1600;
 
-      fetch("/api/game.php", {
+      fetch("/api/game-auto-match.php", {
               method: "POST",
               body: formData,
           })
@@ -71,7 +71,7 @@ export default function Lobby() {
                   const elapsed = Date.now() - startTime;
                   const remaining = Math.max(0, minAnimationTime - elapsed);
                   setTimeout(() => {
-                      navigate("/gameTraining");
+                      navigate("/gamePVP");
                   }, remaining);
               } else {
                   setZoomingTarget(null);

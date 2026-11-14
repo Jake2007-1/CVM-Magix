@@ -1,7 +1,7 @@
 <?php
     require_once("action/CommonAction.php");
 
-    class GameAction extends CommonAction {
+    class GameStateAction extends CommonAction {
 
         public function __construct() {
             parent::__construct(CommonAction::$VISIBILITY_MEMBER);
@@ -9,10 +9,8 @@
 
         protected function executeAction() {
             $data = [];
-            $data["key"] = $_SESSION["key"]; 
-            $data["type"] = $_POST["type"];
-            
-            $result = parent::callAPI("games/auto-match", $data);
+            $data["key"] = $_SESSION["key"];
+            $result = parent::callAPI("games/state", $data);
 
             return compact("result");
         }
