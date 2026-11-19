@@ -884,6 +884,11 @@ export default function GamePVP() {
                                     <div className="font-magix text-xs font-bold text-amber-200 tracking-wider uppercase">
                                         {currentGameState["opponent"]["username"]}
                                     </div>
+                                    {currentGameState["opponent"].heroClass && (
+                                        <div className="inline-flex items-center px-1.5 py-0.2 rounded bg-amber-950/60 border border-amber-500/30 text-[9px] font-magix font-semibold text-amber-300/90 tracking-wide uppercase shadow-sm">
+                                            {currentGameState["opponent"].heroClass}
+                                        </div>
+                                    )}
                                     {/* Cristaux de Mana adverse */}
                                     <div className="flex items-center gap-1 mt-0.5 text-[11px] text-sky-400 font-mono">
                                         <span>💎</span>
@@ -979,6 +984,11 @@ export default function GamePVP() {
                                 <div className="font-magix text-sm font-bold text-amber-200 tracking-wider uppercase">
                                     Joueur
                                 </div>
+                                {currentGameState.heroClass && (
+                                    <div className="inline-flex items-center px-1.5 py-0.2 rounded bg-amber-950/60 border border-amber-500/30 text-[9px] font-magix font-semibold text-amber-300/90 tracking-wide uppercase shadow-sm">
+                                        {currentGameState.heroClass}
+                                    </div>
+                                )}
                                 {/* Jauge et Cristaux de Mana */}
                                 <div className="flex items-center gap-2 mt-1">
                                     <span className="text-sky-400 text-xs">💎</span>
