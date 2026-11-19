@@ -22,3 +22,4 @@
 - redirections si mauvais liens rentrer ex : on écrit x/mes-service -> redirige vers une page qui existe x/service
 # Atelier 6
 ## Comment Magix a été fait
+

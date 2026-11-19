@@ -105,7 +105,7 @@ export default function Lobby() {
             hideIcons : false,
             inputBackgroundColor : "rgba(28, 25, 23, 0.95)",
             inputFontColor : "#fef3c7",
-            height : "240px",
+            height : "356px",
             padding: "6px",
             memberListFontColor : "#fbbf24",
             borderColor : "rgba(217, 119, 6, 0.4)",
@@ -276,7 +276,7 @@ export default function Lobby() {
                     <iframe 
                         ref={chatRef} 
                         width={700} 
-                        height={240} 
+                        height={365} 
                         onLoad={applyStyles} 
                         src={`https://magix.apps-de-cours.com/server/chat/${key}`}
                         className="block border-none max-w-full"

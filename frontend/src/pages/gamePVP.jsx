@@ -70,7 +70,7 @@ function HeartIcon({ className = "w-3.5 h-3.5 text-red-500" }) {
     );
 }
 
-function BoardMinion({ minion, isOpponent = false }) {
+function BoardMinion({ minion, isOpponent = false, isSelected = false, canBeTargeted = false, onSelect }) {
     const details = getCardDetails(minion.id);
     const allMechanics = (minion.mechanics && minion.mechanics.length > 0) ? minion.mechanics : details.baseMechanics;
     const isTaunt = hasMechanic(allMechanics, "taunt") || hasMechanic(allMechanics, "provocation");
@@ -79,12 +79,19 @@ function BoardMinion({ minion, isOpponent = false }) {
 
     return (
         <div 
-            className={`relative w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden shadow-md transition-all duration-200 hover:scale-105 cursor-pointer group select-none ${
-                isTaunt
-                    ? "border-3 border-amber-600 shadow-[0_0_15px_rgba(217,119,6,0.6)]"
-                    : isOpponent 
-                        ? "border-2 border-red-500/70 hover:border-red-400" 
-                        : "border-2 border-amber-500/70 hover:border-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.3)]"
+            onClick={onSelect}
+            className={`relative w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden shadow-md transition-all duration-200 select-none ${
+                isSelected
+                    ? "-translate-y-2 scale-110 z-30 border-amber-300 ring-4 ring-amber-400 shadow-[0_0_25px_rgba(245,158,11,1)] cursor-pointer"
+                    : canBeTargeted
+                        ? "cursor-crosshair ring-2 ring-red-500 hover:ring-4 hover:ring-red-400 hover:scale-110 shadow-[0_0_15px_rgba(239,68,68,0.7)]"
+                        : `hover:scale-105 cursor-pointer ${
+                            isTaunt
+                                ? "border-3 border-amber-600 shadow-[0_0_15px_rgba(217,119,6,0.6)]"
+                                : isOpponent 
+                                    ? "border-2 border-red-500/70 hover:border-red-400" 
+                                    : "border-2 border-amber-500/70 hover:border-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.3)]"
+                        }`
             } ${isDivine ? "ring-2 ring-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.5)]" : ""}`}
             title={`${details.name}${formattedMechanic ? ` (${formattedMechanic})` : ""}`}
         >
@@ -259,9 +266,159 @@ export default function GamePVP() {
     const stateTimeout = useRef(null);
     const countdownInterval = useRef(null);
     const [selectedCardUid, setSelectedCardUid] = useState(null);
+    const [selectedBoardMinionUid, setSelectedBoardMinionUid] = useState(null);
+    const [turnCount, setTurnCount] = useState(1);
+    const [localTurnTime, setLocalTurnTime] = useState(0);
+    const [isActionPending, setIsActionPending] = useState(false);
+    const isActionPendingRef = useRef(false);
+    const prevYourTurnRef = useRef(false);
 
     const handleSelectCard = (uid) => {
+        if (isActionPendingRef.current) return;
+        setSelectedBoardMinionUid(null);
         setSelectedCardUid(prevUid => (prevUid === uid ? null : uid));
+    };
+
+    const handleSelectBoardMinion = (minion) => {
+        if (isActionPendingRef.current) return;
+        if (!currentGameState.yourTurn) {
+            console.warn("Ce n'est pas votre tour !");
+            return;
+        }
+        if (minion.state === "SLEEP") {
+            console.warn("Ce serviteur dort encore !");
+            return;
+        }
+        setSelectedCardUid(null);
+        setSelectedBoardMinionUid(prevUid => (prevUid === minion.uid ? null : minion.uid));
+    };
+
+    const scheduleFetchState = (delay = 2000) => {
+        if (stateTimeout.current) {
+            clearTimeout(stateTimeout.current);
+            stateTimeout.current = null;
+        }
+        stateTimeout.current = setTimeout(fetchState, delay);
+    };
+
+    const handleAuthLoss = () => {
+        if (stateTimeout.current) clearTimeout(stateTimeout.current);
+        if (countdownInterval.current) clearInterval(countdownInterval.current);
+        console.warn("Session expirée ou clé invalide. Redirection vers l'écran de connexion.");
+        navigate("/");
+    };
+
+    const handleHeroPower = () => {
+        if (isActionPendingRef.current) return;
+        // 1. Trouver la carte sélectionnée pour vérifier le coût en mana
+        if (!currentGameState.yourTurn) {
+            console.warn("Ce n'est pas votre tour !");
+            return;
+        }
+        if (2 > currentGameState.mp) {
+            console.warn("Pas assez de mana !");
+            return;
+        }
+
+        // Verrouillage de l'action et désélection immédiate pour bloquer les clics répétés
+        isActionPendingRef.current = true;
+        setIsActionPending(true);
+    
+        // 2. Envoyer l'action au backend PHP
+        const formData = new FormData();
+        formData.append("type", "HERO_POWER");
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY") {
+                handleAuthLoss();
+                return;
+            }
+            // Si le coup a réussi ou échoué, on rafraîchit l'état immédiatement sans démultiplier les timers
+            scheduleFetchState(0);
+        })
+        .catch(err => {
+            console.error("Erreur lors du hero power", err);
+        })
+        .finally(() => {
+            isActionPendingRef.current = false;
+            setIsActionPending(false);
+        });
+    }
+
+    const attackTarget = (targetUid) => {
+        if (isActionPendingRef.current) return;
+        if (!selectedBoardMinionUid) return;
+        if (!currentGameState.yourTurn) {
+            console.warn("Ce n'est pas votre tour !");
+            return;
+        }
+
+        isActionPendingRef.current = true;
+        setIsActionPending(true);
+        const attackerUid = selectedBoardMinionUid;
+        setSelectedBoardMinionUid(null);
+
+        const formData = new FormData();
+        formData.append("type", "ATTACK");
+        formData.append("uid", attackerUid);
+        formData.append("targetuid", targetUid);
+
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY" || result === "UNAUTHORIZED" || result === "INVALID_USERNAME_PASSWORD") {
+                handleAuthLoss();
+                return;
+            }
+            scheduleFetchState(0);
+        })
+        .catch(err => {
+            console.error("Erreur lors de l'attaque", err);
+        })
+        .finally(() => {
+            isActionPendingRef.current = false;
+            setIsActionPending(false);
+        });
+    };
+
+    const handleEndTurn = () => {
+        if (isActionPendingRef.current) return;
+        if (!currentGameState.yourTurn) return;
+
+        isActionPendingRef.current = true;
+        setIsActionPending(true);
+        setSelectedCardUid(null);
+        setSelectedBoardMinionUid(null);
+
+        const formData = new FormData();
+        formData.append("type", "END_TURN");
+
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY") {
+                handleAuthLoss();
+                return;
+            }
+            scheduleFetchState(0);
+        })
+        .catch(err => {
+            console.error("Erreur lors de la fin du tour", err);
+        })
+        .finally(() => {
+            isActionPendingRef.current = false;
+            setIsActionPending(false);
+        });
     };
 
     const handleReturnToLobby = () => {
@@ -272,6 +429,7 @@ export default function GamePVP() {
 
     const triggerEndGame = (resultType) => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
+        if (countdownInterval.current) clearInterval(countdownInterval.current);
         setEndGameResult(resultType);
         setCountdown(5);
 
@@ -281,45 +439,72 @@ export default function GamePVP() {
             setCountdown(secondsLeft);
             if (secondsLeft <= 0) {
                 clearInterval(countdownInterval.current);
+                countdownInterval.current = null;
                 navigate("/lobby");
             }
         }, 1000);
     };
+
     const playSelectedCard = () => {
-    if (!selectedCardUid) return;
-    // 1. Trouver la carte sélectionnée pour vérifier le coût en mana
-    const cardToPlay = currentGameState.hand.find(c => c.uid === selectedCardUid);
-    if (!cardToPlay) return;
-    // Vérification du tour et du mana côté client (facultatif mais donne un feedback immédiat)
-    if (!currentGameState.yourTurn) {
-        console.warn("Ce n'est pas votre tour !");
-        return;
-    }
-    if (cardToPlay.cost > currentGameState.mp) {
-        console.warn("Pas assez de mana !");
-        return;
-    }
-    // 2. Envoyer l'action au backend PHP
-    const formData = new FormData();
-    formData.append("type", "PLAY");
-    formData.append("uid", selectedCardUid);
-    fetch("/api/game-action.php", {
-        method: "POST",
-        body: formData,
-    })
-    .then(res => res.json())
-    .then(result => {
-        // Désélectionne la carte
+        if (isActionPendingRef.current) return;
+        if (!selectedCardUid) return;
+        // 1. Trouver la carte sélectionnée pour vérifier le coût en mana
+        const cardToPlay = currentGameState.hand.find(c => c.uid === selectedCardUid);
+        if (!cardToPlay) return;
+        // Vérification du tour et du mana côté client (facultatif mais donne un feedback immédiat)
+        if (!currentGameState.yourTurn) {
+            console.warn("Ce n'est pas votre tour !");
+            return;
+        }
+        if (cardToPlay.cost > currentGameState.mp) {
+            console.warn("Pas assez de mana !");
+            return;
+        }
+
+        // Verrouillage de l'action et désélection immédiate pour bloquer les clics répétés
+        isActionPendingRef.current = true;
+        setIsActionPending(true);
+        const cardUidToPlay = selectedCardUid;
         setSelectedCardUid(null);
-        // Si le coup a réussi ou échoué, on rafraîchit l'état immédiatement
-        fetchState();
-    })
-    .catch(err => {
-        console.error("Erreur lors du placement de la carte", err);
-    });
-};
+
+        // 2. Envoyer l'action au backend PHP
+        const formData = new FormData();
+        formData.append("type", "PLAY");
+        formData.append("uid", cardUidToPlay);
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY") {
+                handleAuthLoss();
+                return;
+            }
+            // Si le coup a réussi ou échoué, on rafraîchit l'état immédiatement sans démultiplier les timers
+            scheduleFetchState(0);
+        })
+        .catch(err => {
+            console.error("Erreur lors du placement de la carte", err);
+        })
+        .finally(() => {
+            isActionPendingRef.current = false;
+            setIsActionPending(false);
+        });
+    };
 
     const fetchState = () => {
+        if (stateTimeout.current) {
+            clearTimeout(stateTimeout.current);
+            stateTimeout.current = null;
+        }
+
+        // Si une action est en cours d'envoi, différer légèrement le polling pour éviter le chevauchement
+        if (isActionPendingRef.current) {
+            scheduleFetchState(500);
+            return;
+        }
+
         fetch("/api/game-state.php")
             .then(response => response.json())
             .then(response => {
@@ -330,6 +515,11 @@ export default function GamePVP() {
                     } catch {
                         data = response;
                     }
+                }
+
+                if (data === "INVALID_KEY" || data === "UNAUTHORIZED" || data === "INVALID_USERNAME_PASSWORD") {
+                    handleAuthLoss();
+                    return;
                 }
 
                 if (data === "WAITING") {
@@ -344,6 +534,16 @@ export default function GamePVP() {
                     return;
                 } else if (data && typeof data === "object") {
                     setIsWaiting(false);
+                    if (typeof data.remainingTurnTime === "number") {
+                        setLocalTurnTime(data.remainingTurnTime);
+                    }
+                    if (data.turn) {
+                        setTurnCount(data.turn);
+                    } else if (!prevYourTurnRef.current && data.yourTurn) {
+                        setTurnCount(prev => prev + 1);
+                    }
+                    prevYourTurnRef.current = Boolean(data.yourTurn);
+
                     SetCurrentGameState(prevState => ({
                         ...prevState,
                         ...data,
@@ -353,13 +553,21 @@ export default function GamePVP() {
                         }
                     }));
                 }
-                stateTimeout.current = setTimeout(fetchState, 2000);
+                scheduleFetchState(2000);
             })
             .catch(() => {
-                stateTimeout.current = setTimeout(fetchState, 2000);
+                scheduleFetchState(2000);
             });
     };
         
+    useEffect(() => {
+        const turnTimer = setInterval(() => {
+            setLocalTurnTime(prev => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+
+        return () => clearInterval(turnTimer);
+    }, []);
+
     useEffect(() => {
         stateTimeout.current = setTimeout(fetchState, 1000);
 
@@ -411,8 +619,12 @@ export default function GamePVP() {
                         </span>
                     </div>
 
-                    <div className="px-3 py-1 rounded-full bg-stone-900/90 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold shadow-inner">
-                        ⏳ {currentGameState["remainingTurnTime"]} s
+                    <div className={`px-3 py-1 rounded-full font-mono text-xs font-bold shadow-inner border transition-all duration-200 ${
+                        localTurnTime <= 10 && currentGameState.yourTurn
+                            ? "bg-red-950/90 border-red-500 text-red-300 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.6)]"
+                            : "bg-stone-900/90 border-amber-500/40 text-amber-300"
+                    }`}>
+                        ⏳ {localTurnTime} s
                     </div>
                 </div>
 
@@ -485,7 +697,15 @@ export default function GamePVP() {
                         </div>
 
                         {/* Plateau du Héros Adverse */}
-                        <div className="flex items-center gap-6 bg-stone-950/80 backdrop-blur-md px-5 py-1.5 rounded-full border border-amber-500/30 shadow-xl">
+                        <div 
+                            onClick={() => selectedBoardMinionUid && attackTarget(0)}
+                            className={`flex items-center gap-6 bg-stone-950/80 backdrop-blur-md px-5 py-1.5 rounded-full border border-amber-500/30 shadow-xl transition-all duration-200 ${
+                                selectedBoardMinionUid 
+                                    ? "cursor-crosshair ring-2 ring-red-500/70 hover:ring-4 hover:ring-red-500 hover:scale-105 shadow-[0_0_20px_rgba(239,68,68,0.5)] cursor-pointer" 
+                                    : ""
+                            }`}
+                            title={selectedBoardMinionUid ? "Cliquer pour attaquer le héros adverse" : ""}
+                        >
                             {/* Pouvoir Héroïque adverse */}
                             <div className="flex flex-col items-center" title="Pouvoir héroïque adverse (2 Mana)">
                                 <div className="w-11 h-11 rounded-full bg-stone-900 border-2 border-stone-600 flex items-center justify-center text-xs text-stone-400 shadow-inner">
@@ -533,6 +753,8 @@ export default function GamePVP() {
                                     key={minion.uid || `opp-minion-${minion.id}-${idx}`} 
                                     minion={minion} 
                                     isOpponent={true} 
+                                    canBeTargeted={Boolean(selectedBoardMinionUid)}
+                                    onSelect={() => selectedBoardMinionUid && attackTarget(minion.uid)}
                                 />
                             ))}
                             {Array.from({ length: Math.max(0, 7 - (currentGameState.opponent?.board?.length || 0)) }).map((_, slot) => (
@@ -563,18 +785,21 @@ export default function GamePVP() {
                                     key={minion.uid || `player-minion-${minion.id}-${idx}`} 
                                     minion={minion} 
                                     isOpponent={false} 
-
+                                    isSelected={selectedBoardMinionUid === minion.uid}
+                                    onSelect={() => handleSelectBoardMinion(minion)}
                                 />
                             ))}
                             {Array.from({ length: Math.max(0, 7 - (currentGameState.board?.length || 0)) }).map((_, slot) => (
                                 <div 
                                     key={`player-slot-${slot}`}
-                                    className={`w-20 h-28 sm:w-24 sm:h-32 rounded-xl border-2 border-dashed border-stone-800/60 bg-stone-950/30 flex items-center justify-center text-stone-700 text-xs font-serif hover:border-amber-500/40 transition-colors cursor-pointer ${
-                                        selectedCardUid 
-                                            ? "border-amber-400/80 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)] cursor-pointer hover:scale-105 hover:bg-amber-950/30" 
-                                            : "border-stone-800/60 text-stone-700 cursor-default"
+                                    className={`w-20 h-28 sm:w-24 sm:h-32 rounded-xl border-2 border-dashed border-stone-800/60 bg-stone-950/30 flex items-center justify-center text-stone-700 text-xs font-serif transition-colors ${
+                                        isActionPending
+                                            ? "border-amber-500/20 text-stone-600 cursor-wait"
+                                            : selectedCardUid 
+                                                ? "border-amber-400/80 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)] cursor-pointer hover:scale-105 hover:bg-amber-950/30" 
+                                                : "border-stone-800/60 text-stone-700 cursor-default hover:border-amber-500/40"
                                     }`}
-                                    onClick={playSelectedCard}
+                                    onClick={isActionPending ? undefined : playSelectedCard}
                                 >
                                     ✦
                                 </div>
@@ -630,6 +855,7 @@ export default function GamePVP() {
                             type="button"
                             className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-600 to-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center text-stone-950 font-bold hover:scale-105 active:scale-95 transition-all shadow-[0_0_15px_rgba(245,158,11,0.35)] cursor-pointer group"
                             title="Pouvoir héroïque (2 Mana)"
+                            onClick={handleHeroPower}
                         >
                             <span className="text-xs group-hover:scale-110 transition-transform">⚡</span>
                             <span className="text-[10px] text-amber-200 font-mono font-black leading-none">2</span>
@@ -644,16 +870,22 @@ export default function GamePVP() {
                 <aside className="w-28 flex flex-col justify-center items-center h-full pointer-events-auto">
                     <div className="flex flex-col items-center gap-3">
                         <span className="px-3 py-1 rounded-full bg-stone-950/80 border border-amber-500/30 text-[10px] font-magix tracking-wider text-amber-300 uppercase">
-                            Tour 4
+                            Tour {currentGameState.turn ?? turnCount}
                         </span>
 
                         {/* Bouton FIN DU TOUR imposant */}
                         <button
                             type="button"
-                            className="w-24 h-24 rounded-full font-magix font-black text-xs uppercase tracking-widest text-stone-950 bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 hover:from-amber-300 hover:via-amber-400 hover:to-yellow-500 border-4 border-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.6),inset_0_2px_4px_rgba(255,255,255,0.4)] hover:shadow-[0_0_35px_rgba(245,158,11,0.85)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1 text-center p-2 leading-tight"
+                            disabled={!currentGameState.yourTurn || isActionPending}
+                            onClick={handleEndTurn}
+                            className={`w-24 h-24 rounded-full font-magix font-black text-xs uppercase tracking-widest transition-all duration-200 flex flex-col items-center justify-center gap-1 text-center p-2 leading-tight ${
+                                currentGameState.yourTurn && !isActionPending
+                                    ? "text-stone-950 bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 hover:from-amber-300 hover:via-amber-400 hover:to-yellow-500 border-4 border-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.6),inset_0_2px_4px_rgba(255,255,255,0.4)] hover:shadow-[0_0_35px_rgba(245,158,11,0.85)] hover:scale-105 active:scale-95 cursor-pointer animate-pulse"
+                                    : "text-stone-500 bg-stone-900 border-4 border-stone-700 shadow-none opacity-60 cursor-not-allowed"
+                            }`}
                         >
-                            <span>Fin du</span>
-                            <span>Tour</span>
+                            <span>{currentGameState.yourTurn ? "Fin du" : "Tour"}</span>
+                            <span>{currentGameState.yourTurn ? "Tour" : "Adverse"}</span>
                         </button>
                     </div>
                 </aside>

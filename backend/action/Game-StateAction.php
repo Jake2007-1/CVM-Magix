@@ -10,6 +10,7 @@
         protected function executeAction() {
             $data = [];
             $data["key"] = $_SESSION["key"];
+            session_write_close();
             $result = parent::callAPI("games/state", $data);
 
             return compact("result");
