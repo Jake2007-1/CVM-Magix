@@ -20,16 +20,86 @@ function getCardDetails(cardId) {
 
 function formatMechanics(mechanics = []) {
     if (!mechanics || mechanics.length === 0) return null;
-    return mechanics.map(m => {
-        const lower = m.toLowerCase();
-        if (lower === "taunt") return "Provocation";
-        if (lower === "charge") return "Charge";
-        if (lower === "divine shield") return "Bouclier Divin";
-        if (lower === "stealth") return "Camouflage";
-        if (lower.startsWith("battlecry")) return "Cri de guerre";
-        if (lower.startsWith("deathrattle")) return "Râle d'agonie";
-        return m;
-    }).join(", ");
+    return mechanics.join(", ");
+}
+
+function PlayedCardBanner({ cardEvent, onDismiss }) {
+    if (!cardEvent) return null;
+
+    const isOpponent = cardEvent.isOpponent;
+    const mechanics = cardEvent.mechanics || [];
+
+    return (
+        <div 
+            onClick={onDismiss}
+            className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-5 py-3 rounded-2xl border-2 backdrop-blur-md shadow-2xl cursor-pointer transition-all duration-300 animate-in fade-in slide-in-from-top-4 select-none ${
+                isOpponent 
+                    ? "bg-stone-950/95 border-red-500/80 shadow-[0_0_35px_rgba(239,68,68,0.6)]" 
+                    : "bg-stone-950/95 border-amber-400 shadow-[0_0_35px_rgba(245,158,11,0.6)]"
+            }`}
+            title="Cliquer pour fermer"
+        >
+            {/* Miniature de la carte */}
+            {cardEvent.image ? (
+                <img 
+                    src={cardEvent.image} 
+                    alt={cardEvent.name} 
+                    className="w-12 h-16 object-cover object-top rounded-lg border border-amber-400/60 shadow-md shrink-0" 
+                />
+            ) : (
+                <div className="w-12 h-16 rounded-lg bg-stone-900 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg font-serif shrink-0">
+                    ✦
+                </div>
+            )}
+
+            {/* Contenu textuel */}
+            <div className="flex flex-col text-left max-w-sm sm:max-w-md">
+                <div className="flex items-center gap-2">
+                    <span className={`text-[10px] font-magix font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${
+                        isOpponent 
+                            ? "bg-red-950/90 text-red-300 border border-red-700/60" 
+                            : "bg-amber-950/90 text-amber-300 border border-amber-600/60"
+                    }`}>
+                        {isOpponent ? "⚔️ Carte adverse jouée" : "✨ Carte jouée"}
+                    </span>
+                    <span className="font-magix text-sm sm:text-base font-black text-amber-100 truncate">
+                        {cardEvent.name}
+                    </span>
+                </div>
+
+                {/* Liste des mécaniques en anglais */}
+                {mechanics.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        {mechanics.map((m, idx) => (
+                            <span 
+                                key={idx} 
+                                className="text-xs font-mono font-bold text-amber-200 bg-stone-900/90 border border-amber-500/40 rounded-md px-2 py-0.5 shadow-sm flex items-center gap-1"
+                            >
+                                <span className="text-amber-400">⚡</span>
+                                <span>{m}</span>
+                            </span>
+                        ))}
+                    </div>
+                ) : (
+                    <span className="text-xs text-stone-400 italic mt-1 font-serif">
+                        No special mechanics
+                    </span>
+                )}
+            </div>
+
+            {/* Bouton de fermeture */}
+            <button 
+                type="button" 
+                className="ml-2 text-stone-400 hover:text-stone-200 text-sm font-bold p-1 rounded-full hover:bg-stone-800 transition-colors"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onDismiss();
+                }}
+            >
+                ✕
+            </button>
+        </div>
+    );
 }
 
 function hasMechanic(mechanics = [], keyword) {
@@ -272,6 +342,22 @@ export default function GamePVP() {
     const [isActionPending, setIsActionPending] = useState(false);
     const isActionPendingRef = useRef(false);
     const prevYourTurnRef = useRef(false);
+    const [activeCardBanner, setActiveCardBanner] = useState(null);
+    const bannerTimeoutRef = useRef(null);
+    const prevOpponentBoardUidsRef = useRef(null);
+
+    const triggerCardBanner = (cardInfo) => {
+        if (!cardInfo) return;
+        if (bannerTimeoutRef.current) {
+            clearTimeout(bannerTimeoutRef.current);
+            bannerTimeoutRef.current = null;
+        }
+        setActiveCardBanner(cardInfo);
+        bannerTimeoutRef.current = setTimeout(() => {
+            setActiveCardBanner(null);
+            bannerTimeoutRef.current = null;
+        }, 3500);
+    };
 
     const handleSelectCard = (uid) => {
         if (isActionPendingRef.current) return;
@@ -424,7 +510,25 @@ export default function GamePVP() {
     const handleReturnToLobby = () => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
-        navigate("/lobby");
+        const formData = new FormData();
+        formData.append("type", "SURRENDER");
+
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY") {
+                handleAuthLoss();
+                return;
+            }
+            navigate("/lobby");
+        })
+        .catch(err => {
+            console.error("Erreur lors de l'abandon de la partie", err);
+        })
+        
     };
 
     const triggerEndGame = (resultType) => {
@@ -466,6 +570,18 @@ export default function GamePVP() {
         setIsActionPending(true);
         const cardUidToPlay = selectedCardUid;
         setSelectedCardUid(null);
+
+        const details = getCardDetails(cardToPlay.id);
+        const cardMechanics = (cardToPlay.mechanics && cardToPlay.mechanics.length > 0)
+            ? cardToPlay.mechanics
+            : details.baseMechanics;
+
+        triggerCardBanner({
+            name: details.name,
+            image: details.image,
+            mechanics: cardMechanics,
+            isOpponent: false,
+        });
 
         // 2. Envoyer l'action au backend PHP
         const formData = new FormData();
@@ -544,6 +660,31 @@ export default function GamePVP() {
                     }
                     prevYourTurnRef.current = Boolean(data.yourTurn);
 
+                    // Détection des cartes jouées par l'adversaire
+                    if (data.opponent && Array.isArray(data.opponent.board)) {
+                        const currentOppBoard = data.opponent.board;
+                        if (prevOpponentBoardUidsRef.current !== null) {
+                            const newMinions = currentOppBoard.filter(
+                                m => !prevOpponentBoardUidsRef.current.includes(m.uid)
+                            );
+                            if (newMinions.length > 0) {
+                                const latestMinion = newMinions[newMinions.length - 1];
+                                const oppDetails = getCardDetails(latestMinion.id);
+                                const oppMechanics = (latestMinion.mechanics && latestMinion.mechanics.length > 0)
+                                    ? latestMinion.mechanics
+                                    : oppDetails.baseMechanics;
+
+                                triggerCardBanner({
+                                    name: oppDetails.name,
+                                    image: oppDetails.image,
+                                    mechanics: oppMechanics,
+                                    isOpponent: true,
+                                });
+                            }
+                        }
+                        prevOpponentBoardUidsRef.current = currentOppBoard.map(m => m.uid);
+                    }
+
                     SetCurrentGameState(prevState => ({
                         ...prevState,
                         ...data,
@@ -574,6 +715,7 @@ export default function GamePVP() {
         return () => {
             if (stateTimeout.current) clearTimeout(stateTimeout.current);
             if (countdownInterval.current) clearInterval(countdownInterval.current);
+            if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
         };
     }, []);
     return (
@@ -587,6 +729,15 @@ export default function GamePVP() {
         >
             {/* Voile sombre d'ambiance pour faire ressortir les cartes et les socles */}
             <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+
+            {/* Bannière d'affichage des mécaniques lors d'une carte jouée */}
+            <PlayedCardBanner 
+                cardEvent={activeCardBanner} 
+                onDismiss={() => {
+                    if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+                    setActiveCardBanner(null);
+                }} 
+            />
 
             {/* ======================================================== */}
             {/* 1. BARRE SUPÉRIEURE : EN-TÊTE DU MATCH                   */}
