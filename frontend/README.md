@@ -1,10 +1,11 @@
 # Déclaration d'utilisation de l'IA
 
 - L'entièreté du HTML et du CSS a été réalisée à l'aide de l'IA, sous ma direction.
-- Le chronomètre de tour (*timer*), le composant `BoardMinion` ainsi que les icônes (`HeartIcon`, `SwordIcon`) ont également été réalisés à l'aide de l'IA, sous ma direction.
+- Le chronomètre de tour (*timer*), le composant `BoardMinion`, `HandCard` et `PlayerCardBanner` ainsi que les icônes (`HeartIcon`, `SwordIcon`) ont également été réalisés à l'aide de l'IA, sous ma direction.
+- Les composants du tchat et du deck sont à la base placer par moi dans le fichier lobby puis ont été refactorer par un agent pour les placer dans un components.
 - L'utilisation de l'IA a uniquement été faite par des agents.
 - L'entièreté des images a été générée à l'aide d'une IA locale (Fooocus) et d'un script pour automatiser la génération des 112 images de cartes.
-- Les commentaires sont faient par ia.
+- Les commentaires sont faits par ia.
 
 # Animations
 
@@ -62,4 +63,28 @@
   - Apparition en fondu et glissement depuis le haut (`animate-in fade-in slide-in-from-top-4 transition-all duration-300`), affichée pendant 3,5 s (ou fermeture manuelle au clic).
 - **Tchat et modale de deck (`src/components/chat.jsx`, `src/components/deckModal.jsx`)** :
   - Transitions d'échelle (`hover:scale-105 active:scale-95 transition-all duration-200`) sur le bouton du tchat flottant et transitions de couleur (`transition-colors` / `transition-all`) sur les boutons d'action.
+
+# Signification du glow des cartes
+
+## 1. Sur le plateau (`src/components/boardMinion.jsx`, `src/css/global.css`)
+- **Vert émeraude intense (anneau épais)** : serviteur allié **sélectionné** pour attaquer.
+- **Vert émeraude** : serviteur allié **prêt à attaquer** ce tour-ci (votre tour, réveillé, `ATK > 0`).
+- **Rouge vif pulsant** : serviteur adverse (ou héros adverse dans `src/pages/gamePVP.jsx`) **ciblable** par l'attaquant sélectionné.
+- **Grisé / estompé (sans glow, `opacity-40`)** : serviteur adverse **bloqué** et non ciblable car un serviteur adverse possède *Provocation (Taunt)*.
+- **Doré / ambre épais (`border-3`)** : serviteur possédant la mécanique **Provocation (*Taunt*)** (au repos / hors ciblage).
+- **Doré / ambre léger** : serviteur allié **au repos** (endormi, sans attaque ou hors de votre tour).
+- **Bordure rouge (sans pulsation)** : serviteur adverse au repos lorsqu'aucun attaquant n'est sélectionné.
+- **Bleu ciel (`sky-400`)** : serviteur possédant **Bouclier divin (*Divine Shield*)**.
+- **Doré / orange intense temporaire (2 s, `battlecry-glow`)** : serviteur **Battlecry** venant d'entrer en jeu et déclenchant son effet.
+
+## 2. Dans la main du joueur (`src/components/handCard.jsx`)
+- **Doré / ambre intense (anneau épais)** : carte **sélectionnée**, prête à être posée sur le plateau.
+- **Doré / ambre au survol** : carte actuellement **survolée** par le curseur.
+- **Bordure dorée plus marquée (`border-amber-400`)** : carte avec **Provocation (*Taunt*)**.
+- **Anneau bleu ciel (`ring-sky-400/80`)** : carte avec **Bouclier divin (*Divine Shield*)**.
+
+## 3. Emplacements du plateau et bannière (`src/pages/gamePVP.jsx`, `src/components/playedCardBanner.jsx`)
+- **Emplacement vide avec glow doré** : une carte en main est sélectionnée et peut être posée sur cet emplacement.
+- **Bannière de carte jouée** : glow **doré** pour une carte jouée par le joueur, glow **rouge** pour une carte jouée par l'adversaire.
+
 
