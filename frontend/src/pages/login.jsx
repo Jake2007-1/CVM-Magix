@@ -2,15 +2,22 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import loginBackground from "../assets/img/backgrounds/login_background.png";
 
+/**
+ * Page de connexion permettant au joueur de s'authentifier via l'API Magix.
+ */
 export default function Login() {
     const navigate = useNavigate();
+    // Affiche le bandeau d'erreur si les identifiants sont invalides
     const [showErrorMessage, setShowErrorMessage] = useState(false);
+    // Déclenche l'animation de transition vers le lobby après une connexion réussie
     const [isSuccess, setIsSuccess] = useState(false);
+    // Valeurs contrôlées du formulaire de connexion
     const [data, setData] = useState({
         username : "",
         password : ""
     });
 
+    // Envoie les identifiants au backend PHP et redirige vers /lobby si valide
     const handleSubmit = evt => {
       evt.preventDefault();
       let formData = new FormData();
@@ -27,6 +34,7 @@ export default function Login() {
                   setShowErrorMessage(true);
               } else {
                   setIsSuccess(true);
+                  // Attend la fin de l'animation de zoom avant de changer de page
                   setTimeout(() => {
                       navigate("/lobby");
                   }, 2000);
@@ -81,6 +89,7 @@ export default function Login() {
                     </div>
                 </div>
 
+                {/* Message d'erreur en cas d'échec d'authentification */}
                 {showErrorMessage && (
                     <div className="mb-6 p-3 rounded-lg bg-red-950/80 border border-red-500/50 text-red-200 text-sm text-center shadow-[0_0_15px_rgba(239,68,68,0.25)] flex items-center justify-center gap-2">
                         <span>⚠️</span>
@@ -88,7 +97,9 @@ export default function Login() {
                     </div>
                 )}
 
+                {/* Formulaire de saisie des identifiants */}
                 <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                    {/* Champ nom d'utilisateur */}
                     <div>
                         <label 
                             htmlFor="username" 
@@ -109,6 +120,7 @@ export default function Login() {
                         />
                     </div>
 
+                    {/* Champ mot de passe */}
                     <div>
                         <label 
                             htmlFor="password" 
@@ -129,6 +141,7 @@ export default function Login() {
                         />
                     </div>
 
+                    {/* Bouton de soumission */}
                     <div className="mt-2">
                         <button 
                             type="submit"

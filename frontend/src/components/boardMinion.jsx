@@ -2,6 +2,17 @@ import HeartIcon from "./heartIcon";
 import SwordIcon from "./swordIcon";
 import { getCardDetails, hasMechanic } from "../utils/cardUtils";
 
+/**
+ * Serviteur posé sur le champ de bataille (côté joueur ou adverse).
+ * @param {object} props
+ * @param {object} props.minion - Données du serviteur (id, uid, atk, hp, baseHP, state, mechanics).
+ * @param {boolean} [props.isOpponent=false] - Vrai si le serviteur appartient à l'adversaire.
+ * @param {boolean} [props.isSelected=false] - Vrai si ce serviteur joueur est sélectionné pour attaquer.
+ * @param {boolean} [props.canAttack=false] - Vrai si ce serviteur peut attaquer ce tour-ci.
+ * @param {boolean} [props.isValidTarget=false] - Vrai si ce serviteur adverse peut être ciblé.
+ * @param {boolean} [props.isDimmed=false] - Vrai si la cible est bloquée (ex: par un Taunt).
+ * @param {Function} [props.onClick] - Callback déclenché au clic sur le socle.
+ */
 export default function BoardMinion({ 
     minion, 
     isOpponent = false, 
@@ -11,12 +22,14 @@ export default function BoardMinion({
     isDimmed = false,
     onClick 
 }) {
+    // Récupère les infos visuelles et fusionne les mécaniques actives avec celles de base
     const details = getCardDetails(minion.id);
     const allMechanics = (minion.mechanics && minion.mechanics.length > 0) ? minion.mechanics : details.baseMechanics;
     const isTaunt = hasMechanic(allMechanics, "taunt") || hasMechanic(allMechanics, "provocation");
     const isDivine = hasMechanic(allMechanics, "divine") || hasMechanic(allMechanics, "bouclier");
     const formattedMechanic = allMechanics.length > 0 ? allMechanics.join(", ") : null;
 
+    // Détermine les bordures et halos selon le camp et l'état de combat
     let borderAndShadowClasses = "";
     if (isOpponent) {
         if (isValidTarget) {
@@ -62,6 +75,7 @@ export default function BoardMinion({
                     ✦
                 </div>
             )}
+            {/* Voile dégradé pour la lisibilité des stats */}
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/95 via-stone-950/30 to-black/30 pointer-events-none" />
             
             {/* Contenu en foreground */}
@@ -70,6 +84,7 @@ export default function BoardMinion({
                     {details.name}
                 </span>
 
+                {/* Badges de mécaniques et d'état (sommeil, prêt, attaquant ou cible) */}
                 <div className="flex flex-col items-center gap-0.5 max-w-full">
                     {formattedMechanic && (
                         <span className="text-[7px] text-amber-300 font-bold text-center uppercase tracking-tighter bg-stone-950/85 rounded px-1 py-0.5 border border-amber-500/30 truncate max-w-full">
@@ -98,6 +113,7 @@ export default function BoardMinion({
                     )}
                 </div>
 
+                {/* Statistiques d'attaque (gauche) et de points de vie (droite) */}
                 <div className="flex justify-between items-center text-xs font-black">
                     <div className="flex items-center gap-0.5" title={`Attaque : ${minion.atk}`}>
                         <SwordIcon className="w-3 h-3 text-amber-300 drop-shadow" />

@@ -1,4 +1,11 @@
+/**
+ * Bannière flottante temporaire affichant la dernière carte jouée et ses mécaniques.
+ * @param {object} props
+ * @param {object|null} props.cardEvent - Détails de l'événement (name, image, mechanics, isOpponent).
+ * @param {Function} props.onDismiss - Callback pour fermer manuellement la bannière.
+ */
 export default function PlayedCardBanner({ cardEvent, onDismiss }) {
+    // Ne rien afficher lorsqu'aucune carte récente n'est active
     if (!cardEvent) return null;
 
     const isOpponent = cardEvent.isOpponent;
@@ -7,6 +14,7 @@ export default function PlayedCardBanner({ cardEvent, onDismiss }) {
     return (
         <div 
             onClick={onDismiss}
+            // Bordure rouge pour l'adversaire, ambre pour le joueur
             className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-5 py-3 rounded-2xl border-2 backdrop-blur-md shadow-2xl cursor-pointer transition-all duration-300 animate-in fade-in slide-in-from-top-4 select-none ${
                 isOpponent 
                     ? "bg-stone-950/95 border-red-500/80 shadow-[0_0_35px_rgba(239,68,68,0.6)]" 
@@ -62,7 +70,7 @@ export default function PlayedCardBanner({ cardEvent, onDismiss }) {
                 )}
             </div>
 
-            {/* Bouton de fermeture */}
+            {/* Bouton de fermeture (stopPropagation évite de déclencher deux fois onDismiss) */}
             <button 
                 type="button" 
                 className="ml-2 text-stone-400 hover:text-stone-200 text-sm font-bold p-1 rounded-full hover:bg-stone-800 transition-colors"

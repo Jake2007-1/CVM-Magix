@@ -7,6 +7,7 @@ import HandCard from "../components/handCard";
 import PlayedCardBanner from "../components/playedCardBanner";
 import { getCardDetails, hasMechanic } from "../utils/cardUtils";
 
+// État initial par défaut avant la première réponse de /api/game-state.php
 const defaultGameState = {
     remainingTurnTime: 0,
     yourTurn: false,
@@ -32,31 +33,49 @@ const defaultGameState = {
     latestActions: [],
 };
 
+/**
+ * Page principale d'une partie Magix (PVP ou Entraînement) :
+ * gère la synchronisation d'état, les actions de jeu et l'affichage du plateau.
+ */
 export default function GamePVP() {
     const navigate = useNavigate();
+    // Vrai lorsque le joueur est en attente d'un adversaire (état "WAITING")
     const [isWaiting, setIsWaiting] = useState(false);
+    // Résultat de fin de partie ("WON" | "LOST" | null)
     const [endGameResult, setEndGameResult] = useState(null);
+    // Compte à rebours avant le retour automatique au lobby après la fin du match
     const [countdown, setCountdown] = useState(5);
+    // État courant de la partie synchronisé avec l'API Magix
     const [currentGameState, SetCurrentGameState] = useState(defaultGameState);
+    // Références vers les timers actifs pour pouvoir les nettoyer proprement
     const stateTimeout = useRef(null);
     const countdownInterval = useRef(null);
+    // UID de la carte en main ou du serviteur allié actuellement sélectionné
     const [selectedCardUid, setSelectedCardUid] = useState(null);
     const [selectedAttackerUid, setSelectedAttackerUid] = useState(null);
+    // Message d'avertissement temporaire affiché en haut de l'écran
     const [actionFeedback, setActionFeedback] = useState("");
+    // Compteur local de tours (utilisé en secours si le serveur ne fournit pas "turn")
     const [localTurnCount, setLocalTurnCount] = useState(1);
+    // Verrou synchrone (ref) + réactif (state) empêchant tout double envoi d'action
     const isActionPendingRef = useRef(false);
     const [pendingAction, setPendingAction] = useState(null);
     const isActionPending = pendingAction !== null;
+    // Mémorise l'état précédent de yourTurn pour détecter les changements de tour
     const prevYourTurnRef = useRef(null);
+    // Bannière temporaire affichant la dernière carte jouée et ses mécaniques
     const [activeCardBanner, setActiveCardBanner] = useState(null);
     const bannerTimeoutRef = useRef(null);
+    // Liste des UID adverses du tour précédent pour détecter les nouvelles invocations
     const prevOpponentBoardUidsRef = useRef(null);
 
+    // Affiche une notification flottante pendant 3 secondes
     const showFeedback = (msg) => {
         setActionFeedback(msg);
         setTimeout(() => setActionFeedback(""), 3000);
     };
 
+    // Affiche la bannière de carte jouée et programme sa disparition après 3,5 secondes
     const triggerCardBanner = (cardInfo) => {
         if (!cardInfo) return;
         if (bannerTimeoutRef.current) {
@@ -70,6 +89,7 @@ export default function GamePVP() {
         }, 3500);
     };
 
+    // Nettoie les timers et redirige vers la connexion si la session/clé expire
     const handleAuthLoss = () => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
@@ -78,23 +98,27 @@ export default function GamePVP() {
         navigate("/");
     };
 
+    // Sélectionne ou désélectionne une carte de la main du joueur
     const handleSelectCard = (uid) => {
         if (isActionPendingRef.current) return;
         setSelectedAttackerUid(null); // Désélectionne tout attaquant
         setSelectedCardUid(prevUid => (prevUid === uid ? null : uid));
     };
 
+    // Sélectionne ou désélectionne un serviteur allié pour lancer une attaque
     const handleSelectAttacker = (uid) => {
         if (isActionPendingRef.current) return;
         setSelectedCardUid(null); // Désélectionne toute carte en main
         setSelectedAttackerUid(prevUid => (prevUid === uid ? null : uid));
     };
 
+    // Abandonne la partie en cours (SURRENDER) si nécessaire puis retourne au lobby
     const handleReturnToLobby = () => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
         if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
 
+        // Si la partie est déjà terminée, retourne directement sans envoyer SURRENDER
         if (endGameResult) {
             navigate("/lobby");
             return;
@@ -129,6 +153,7 @@ export default function GamePVP() {
         });
     };
 
+    // Déclenche l'écran de victoire/défaite et un compte à rebours de 5s vers le lobby
     const triggerEndGame = (resultType) => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
@@ -147,6 +172,7 @@ export default function GamePVP() {
         }, 1000);
     };
 
+    // Envoie une action à /api/game-action.php en garantissant qu'une seule action est en vol à la fois
     const sendGameAction = (actionType, fields = {}, errorLabel = "Erreur lors de l'action") => {
         if (isActionPendingRef.current) return;
 
@@ -180,11 +206,13 @@ export default function GamePVP() {
             showFeedback("Erreur de communication avec le serveur.");
         })
         .finally(() => {
+            // Libère le verrou quelle que soit l'issue de la requête
             isActionPendingRef.current = false;
             setPendingAction(null);
         });
     };
 
+    // Joue la carte sélectionnée en main après vérification du tour et du mana
     const handlePlaySelectedCard = () => {
         if (isActionPendingRef.current) return;
         if (!selectedCardUid) return;
@@ -205,6 +233,7 @@ export default function GamePVP() {
             ? cardToPlay.mechanics
             : details.baseMechanics;
 
+        // Affiche immédiatement la bannière de la carte jouée par le joueur
         triggerCardBanner({
             name: details.name,
             image: details.image,
@@ -215,6 +244,7 @@ export default function GamePVP() {
         sendGameAction("PLAY", { uid: selectedCardUid }, "Erreur lors du placement de la carte");
     };
 
+    // Active le pouvoir héroïque (coût : 2 mana, utilisable une fois par tour)
     const handleHeroPower = () => {
         if (isActionPendingRef.current) return;
         if (!currentGameState.yourTurn) {
@@ -233,6 +263,7 @@ export default function GamePVP() {
         sendGameAction("HERO_POWER", {}, "Erreur lors du pouvoir héroïque");
     };
 
+    // Lance une attaque avec le serviteur sélectionné vers une cible (0 = héros adverse)
     const handleAttack = (targetUid) => {
         if (isActionPendingRef.current) return;
         if (!selectedAttackerUid) return;
@@ -261,6 +292,7 @@ export default function GamePVP() {
         );
     };
 
+    // Termine le tour du joueur courant
     const handleEndTurn = () => {
         if (isActionPendingRef.current) return;
         if (!currentGameState.yourTurn) {
@@ -271,6 +303,7 @@ export default function GamePVP() {
         sendGameAction("END_TURN", {}, "Erreur lors de la fin du tour");
     };
 
+    // Interroge /api/game-state.php toutes les 2 secondes pour synchroniser la partie
     const fetchState = () => {
         fetch("/api/game-state.php")
             .then(response => response.json())
@@ -302,7 +335,7 @@ export default function GamePVP() {
                 } else if (data && typeof data === "object") {
                     setIsWaiting(false);
 
-                    // Détection des cartes jouées par l'adversaire
+                    // Détection des cartes jouées par l'adversaire (nouveaux UID sur le plateau)
                     if (data.opponent && Array.isArray(data.opponent.board)) {
                         const currentOppBoard = data.opponent.board;
                         if (prevOpponentBoardUidsRef.current !== null) {
@@ -351,6 +384,7 @@ export default function GamePVP() {
             });
     };
         
+    // Lance le polling initial après 1 seconde et nettoie tous les timers au démontage
     useEffect(() => {
         stateTimeout.current = setTimeout(fetchState, 1000);
 

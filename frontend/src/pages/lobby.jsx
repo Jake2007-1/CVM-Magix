@@ -2,15 +2,23 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 
+/**
+ * Page du salon (Lobby) : lancement de parties PVP/Entraînement, chat et observation.
+ */
 export default function Lobby() {
     const navigate = useNavigate();
+    // Message d'erreur affiché sous le titre Lobby
     const [errorMessage, setErrorMessage] = useState("");
     const [_isSuccess, setIsSuccess] = useState(false);
-    const [zoomingTarget, setZoomingTarget] = useState(null); // 'pvp' | 'training' | null
+    // Cible de l'animation de zoom ('pvp' | 'training' | 'observe' | null)
+    const [zoomingTarget, setZoomingTarget] = useState(null);
+    // Clé de session Magix utilisée pour charger l'iframe du chat
     const [key, setKey] = useState("");
+    // Nom du joueur saisi pour le mode spectateur
     const [observePlayerName, setObservePlayerName] = useState("");
     const chatRef = useRef(null);
 
+    // Lance une partie PVP ou TRAINING via /api/game-auto-match.php avec animation de zoom
     const handleGame = (evt, type) => {
       evt.preventDefault();
       if (zoomingTarget) return;
@@ -37,6 +45,7 @@ export default function Lobby() {
 
               if (isValid) {
                   setIsSuccess(true);
+                  // Garantit une durée minimale pour laisser l'animation de zoom se terminer
                   const elapsed = Date.now() - startTime;
                   const remaining = Math.max(0, minAnimationTime - elapsed);
                   setTimeout(() => {
@@ -57,7 +66,7 @@ export default function Lobby() {
           });
     };
 
-   
+    // Récupère la clé de session côté backend à l'ouverture du lobby pour l'iframe de chat
     useEffect(() => {
         fetch("/api/lobby.php")
             .then(reponse => reponse.json())
@@ -71,6 +80,7 @@ export default function Lobby() {
             .catch(() => {});
     }, []);
 
+    // Injecte le thème visuel Magix dans l'iframe du chat externe via postMessage
     const applyStyles = () => {
         let styles = {
             fontColor : "#fef3c7",
@@ -101,6 +111,7 @@ export default function Lobby() {
         }, 500);
     };
 
+    // Déconnecte le joueur côté serveur et le renvoie vers la page de connexion
     const handleLogout = () => {
         fetch("/api/logout.php")
           .then(reponse => reponse.json())
@@ -116,6 +127,7 @@ export default function Lobby() {
           });
     };
 
+    // Rejoint la partie d'un joueur en mode spectateur via /api/game-observe.php
     const handleObserve = (evt) => {
         evt?.preventDefault();
         if (zoomingTarget) return;
@@ -317,6 +329,7 @@ export default function Lobby() {
                     />
                 </div>
 
+                {/* Barre d'observation d'une partie en cours sous le tchat */}
                 <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-stone-950/85 backdrop-blur-md shadow-[0_0_20px_rgba(0,0,0,0.8)]">
                     <input
                         type="text"

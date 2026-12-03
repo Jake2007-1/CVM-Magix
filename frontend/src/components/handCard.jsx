@@ -2,13 +2,24 @@ import HeartIcon from "./heartIcon";
 import SwordIcon from "./swordIcon";
 import { getCardDetails, hasMechanic } from "../utils/cardUtils";
 
+/**
+ * Carte affichée dans la main du joueur avec effet d'éventail et sélection.
+ * @param {object} props
+ * @param {object} props.card - Données de la carte (id, uid, cost, atk, hp, mechanics).
+ * @param {number} props.index - Position de la carte dans la main.
+ * @param {number} props.totalCards - Nombre total de cartes en main pour l'angle d'éventail.
+ * @param {boolean} props.isSelected - Indique si la carte est actuellement sélectionnée.
+ * @param {Function} props.onSelect - Callback déclenché au clic sur la carte.
+ */
 export default function HandCard({ card, index, totalCards, isSelected, onSelect }) {
+    // Récupère l'illustration, le nom et les mécaniques de base depuis cartes.json
     const details = getCardDetails(card.id);
     const allMechanics = (card.mechanics && card.mechanics.length > 0) ? card.mechanics : details.baseMechanics;
     const formattedMechanic = allMechanics.length > 0 ? allMechanics.join(", ") : null;
     const isTaunt = hasMechanic(allMechanics, "taunt") || hasMechanic(allMechanics, "provocation");
     const isDivine = hasMechanic(allMechanics, "divine") || hasMechanic(allMechanics, "bouclier");
 
+    // Calcul de l'angle d'inclinaison pour former un éventail centré
     const angleStep = totalCards > 5 ? 3 : 4;
     const mid = (totalCards - 1) / 2;
     const rotation = (index - mid) * angleStep;
@@ -24,6 +35,7 @@ export default function HandCard({ card, index, totalCards, isSelected, onSelect
                     }`
             } ${isDivine ? "ring-2 ring-sky-400/80" : ""}`}
             style={{
+                // Redresse la carte lorsqu'elle est sélectionnée
                 transform: isSelected ? "rotate(0deg)" : `rotate(${rotation}deg)`,
             }}
             title={`${details.name}${formattedMechanic ? ` - ${formattedMechanic}` : ""}`}
@@ -40,11 +52,12 @@ export default function HandCard({ card, index, totalCards, isSelected, onSelect
                     ✦
                 </div>
             )}
+            {/* Dégradé sombre pour garantir la lisibilité du texte par-dessus l'image */}
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/40 to-black/30 pointer-events-none" />
 
             {/* Contenu en foreground */}
             <div className="relative z-10 flex flex-col justify-between h-full p-2 pointer-events-none">
-                {/* Mana */}
+                {/* Coût en Mana */}
                 <div className="flex justify-between items-start">
                     <span className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-400 to-sky-600 border-2 border-sky-200 text-stone-950 font-black text-xs flex items-center justify-center shadow-[0_0_10px_rgba(56,189,248,0.7)]">
                         {card.cost}
