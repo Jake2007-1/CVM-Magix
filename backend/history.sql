@@ -1,0 +1,8 @@
+DROP TABLE IF EXISTS game_logs;
+
+CREATE TABLE game_logs (
+    id SERIAL PRIMARY KEY,
+    adversaire VARCHAR(100) NOT NULL,
+    result VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

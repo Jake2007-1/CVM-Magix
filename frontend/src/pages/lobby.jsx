@@ -3,6 +3,46 @@ import { useNavigate } from "react-router";
 import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 
 /**
+ * Formate le résultat brut d'un log de partie en libellé et style de badge.
+ */
+function formatGameLogResult(rawResult) {
+    if (rawResult === true || rawResult === 1) {
+        return {
+            label: "Victoire",
+            badgeClass: "text-emerald-300 bg-emerald-950/70 border-emerald-500/50",
+        };
+    }
+
+    if (rawResult === false || rawResult === 0) {
+        return {
+            label: "Défaite",
+            badgeClass: "text-red-300 bg-red-950/70 border-red-500/50",
+        };
+    }
+
+    const normalized = typeof rawResult === "string" ? rawResult.trim().toLowerCase() : "";
+
+    if (["1", "t", "true", "victoire"].includes(normalized)) {
+        return {
+            label: "Victoire",
+            badgeClass: "text-emerald-300 bg-emerald-950/70 border-emerald-500/50",
+        };
+    }
+
+    if (["0", "f", "false", "défaite", "defaite"].includes(normalized)) {
+        return {
+            label: "Défaite",
+            badgeClass: "text-red-300 bg-red-950/70 border-red-500/50",
+        };
+    }
+
+    return {
+        label: String(rawResult ?? "—"),
+        badgeClass: "text-amber-200 bg-stone-900/80 border-amber-500/40",
+    };
+}
+
+/**
  * Page du salon (Lobby) : lancement de parties PVP/Entraînement, chat et observation.
  */
 export default function Lobby() {
@@ -16,6 +56,12 @@ export default function Lobby() {
     const [key, setKey] = useState("");
     // Nom du joueur saisi pour le mode spectateur
     const [observePlayerName, setObservePlayerName] = useState("");
+    // État du modal d'historique des parties (Game Logs)
+    const [showGameLogs, setShowGameLogs] = useState(false);
+    const [gameLogs, setGameLogs] = useState([]);
+    const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+    const [isClearingLogs, setIsClearingLogs] = useState(false);
+    const [gameLogsError, setGameLogsError] = useState("");
     const chatRef = useRef(null);
 
     // Lance une partie PVP ou TRAINING via /api/game-auto-match.php avec animation de zoom
@@ -186,6 +232,78 @@ export default function Lobby() {
             });
     };
 
+    // Ouvre le modal d'historique et récupère les parties depuis /api/game-logs.php
+    const handleGameLogs = () => {
+        if (zoomingTarget) return;
+
+        setShowGameLogs(true);
+        setIsLoadingLogs(true);
+        setGameLogsError("");
+
+        fetch("/api/game-logs.php")
+            .then(reponse => reponse.json())
+            .then(result => {
+                if (Array.isArray(result)) {
+                    setGameLogs(result);
+                } else if (result?.error) {
+                    setGameLogsError(result.error);
+                    setGameLogs([]);
+                } else {
+                    setGameLogsError("Impossible de charger l'historique des parties");
+                    setGameLogs([]);
+                }
+            })
+            .catch(() => {
+                setGameLogsError("Erreur de connexion au serveur");
+                setGameLogs([]);
+            })
+            .finally(() => {
+                setIsLoadingLogs(false);
+            });
+    };
+
+    // Supprime tout l'historique des parties via /api/game-logs-clear.php
+    const handleClearLogs = () => {
+        if (isClearingLogs || isLoadingLogs) return;
+
+        setIsClearingLogs(true);
+        setGameLogsError("");
+
+        fetch("/api/game-logs-clear.php", {
+                method: "POST",
+            })
+            .then(reponse => reponse.json())
+            .then(result => {
+                if (result?.success) {
+                    setGameLogs([]);
+                } else if (result?.error) {
+                    setGameLogsError(result.error);
+                } else {
+                    setGameLogsError("Impossible de supprimer l'historique des parties");
+                }
+            })
+            .catch(() => {
+                setGameLogsError("Erreur de connexion au serveur");
+            })
+            .finally(() => {
+                setIsClearingLogs(false);
+            });
+    };
+
+    // Ferme le modal d'historique avec la touche Échap
+    useEffect(() => {
+        if (!showGameLogs) return;
+
+        const handleKeyDown = (evt) => {
+            if (evt.key === "Escape") {
+                setShowGameLogs(false);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [showGameLogs]);
+
     return (
         <div className="relative w-screen h-screen overflow-hidden bg-stone-950 select-none">
             {/* Scène avec arrière-plan et boutons verrouillés sur les tables */}
@@ -313,8 +431,8 @@ export default function Lobby() {
                 </div>
             </header>
 
-            {/* Bas de l'écran : Tchat iframe & Observation */}
-            <footer className={`relative z-30 pb-3 px-4 flex flex-col items-center gap-3 pointer-events-none transition-opacity duration-700 ${
+            {/* Bas de l'écran : Tchat iframe, Observation & Game Logs */}
+            <footer className={`relative z-30 pb-3 px-4 flex flex-col items-center gap-2.5 pointer-events-none transition-opacity duration-700 ${
                 zoomingTarget ? "opacity-0" : "opacity-100"
             }`}>
                 <div className="pointer-events-auto rounded-2xl overflow-hidden border border-amber-500/30 shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.2)] backdrop-blur-md bg-stone-950/80">
@@ -349,7 +467,119 @@ export default function Lobby() {
                         Observe
                     </button>
                 </div>
+
+                {/* Bouton Game Logs sous la barre Observe */}
+                <div className="pointer-events-auto flex justify-center">
+                    <button
+                        type="button"
+                        onClick={handleGameLogs}
+                        disabled={!!zoomingTarget}
+                        className="px-6 py-2 rounded-xl font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-amber-200 bg-stone-950/85 hover:bg-amber-950/70 border border-amber-500/60 hover:border-amber-400 shadow-[0_0_15px_rgba(0,0,0,0.7),0_0_15px_rgba(217,119,6,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md disabled:opacity-50 disabled:cursor-default"
+                    >
+                        Game Logs
+                    </button>
+                </div>
             </footer>
+
+            {/* Modal d'historique des parties (Game Logs) */}
+            {showGameLogs && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+                    onClick={() => setShowGameLogs(false)}
+                >
+                    <div
+                        className="w-full max-w-lg rounded-2xl border border-amber-500/50 bg-stone-950/95 shadow-[0_0_40px_rgba(0,0,0,0.9),0_0_25px_rgba(245,158,11,0.25)] overflow-hidden"
+                        onClick={evt => evt.stopPropagation()}
+                    >
+                        {/* En-tête du modal */}
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-amber-500/30 bg-stone-900/70">
+                            <h2 className="font-magix text-xl sm:text-2xl font-bold tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200">
+                                Game Logs
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setShowGameLogs(false)}
+                                aria-label="Fermer"
+                                className="px-2.5 py-1 rounded-lg text-amber-300/80 hover:text-amber-100 hover:bg-stone-800 border border-transparent hover:border-amber-500/40 transition-colors cursor-pointer text-sm font-bold"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {/* Contenu scrollable */}
+                        <div className="max-h-[60vh] overflow-y-auto p-5">
+                            {isLoadingLogs ? (
+                                <p className="py-8 text-center text-sm text-amber-200/80">
+                                    Chargement de l'historique...
+                                </p>
+                            ) : gameLogsError ? (
+                                <div className="px-4 py-3 rounded-lg bg-red-950/85 border border-red-500/50 text-red-200 text-sm text-center">
+                                    {gameLogsError}
+                                </div>
+                            ) : gameLogs.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-stone-400">
+                                    Aucune partie enregistrée.
+                                </p>
+                            ) : (
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b border-amber-500/30 text-xs font-magix uppercase tracking-wider text-amber-300/80">
+                                            <th className="py-2.5 px-3">Adversaire</th>
+                                            <th className="py-2.5 px-3 text-right">Résultat</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-stone-800/80 text-sm">
+                                        {gameLogs.map((log, index) => {
+                                            const { label, badgeClass } = formatGameLogResult(log.result);
+                                            return (
+                                                <tr key={`${log.adversaire ?? "log"}-${index}`} className="hover:bg-stone-900/60 transition-colors">
+                                                    <td className="py-2.5 px-3 text-amber-100 font-medium">
+                                                        {log.adversaire ?? "Inconnu"}
+                                                    </td>
+                                                    <td className="py-2.5 px-3 text-right">
+                                                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}`}>
+                                                            {label}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+
+                        {/* Pied du modal */}
+                        <div className="flex items-center justify-between gap-2.5 px-5 py-3.5 border-t border-amber-500/30 bg-stone-900/50">
+                            <button
+                                type="button"
+                                onClick={handleClearLogs}
+                                disabled={isLoadingLogs || isClearingLogs || gameLogs.length === 0}
+                                className="px-4 py-1.5 rounded-lg font-magix font-bold text-xs tracking-wider uppercase text-red-200 bg-stone-900 hover:bg-red-950/70 border border-red-800/60 hover:border-red-500/80 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                            >
+                                {isClearingLogs ? "Suppression..." : "Clear Logs"}
+                            </button>
+                            <div className="flex items-center gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={handleGameLogs}
+                                    disabled={isLoadingLogs || isClearingLogs}
+                                    className="px-4 py-1.5 rounded-lg font-magix font-bold text-xs tracking-wider uppercase text-amber-200 bg-stone-900 hover:bg-amber-950/70 border border-amber-500/50 hover:border-amber-400 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                                >
+                                    Rafraîchir
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowGameLogs(false)}
+                                    className="px-4 py-1.5 rounded-lg font-magix font-bold text-xs tracking-wider uppercase text-stone-200 bg-stone-800/90 hover:bg-stone-700 border border-stone-600/70 transition-all cursor-pointer"
+                                >
+                                    Fermer
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

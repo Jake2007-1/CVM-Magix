@@ -14,6 +14,10 @@
             
             $result = parent::callAPI("games/auto-match", $data);
 
+            if (in_array($result, ["JOINED_PVP", "CREATED_PVP", "JOINED_TRAINING"], true)) {
+                unset($_SESSION["current_opponent"]);
+            }
+
             return compact("result");
         }
     }
