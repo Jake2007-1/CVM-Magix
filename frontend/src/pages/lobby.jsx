@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
+import Chat from "../components/chat";
 
 /**
  * Formate le résultat brut d'un log de partie en libellé et style de badge.
@@ -52,8 +53,6 @@ export default function Lobby() {
     const [_isSuccess, setIsSuccess] = useState(false);
     // Cible de l'animation de zoom ('pvp' | 'training' | 'observe' | null)
     const [zoomingTarget, setZoomingTarget] = useState(null);
-    // Clé de session Magix utilisée pour charger l'iframe du chat
-    const [key, setKey] = useState("");
     // Nom du joueur saisi pour le mode spectateur
     const [observePlayerName, setObservePlayerName] = useState("");
     // État du modal d'historique des parties (Game Logs)
@@ -62,7 +61,6 @@ export default function Lobby() {
     const [isLoadingLogs, setIsLoadingLogs] = useState(false);
     const [isClearingLogs, setIsClearingLogs] = useState(false);
     const [gameLogsError, setGameLogsError] = useState("");
-    const chatRef = useRef(null);
 
     // Lance une partie PVP ou TRAINING via /api/game-auto-match.php avec animation de zoom
     const handleGame = (evt, type) => {
@@ -112,51 +110,6 @@ export default function Lobby() {
           });
     };
 
-    // Récupère la clé de session côté backend à l'ouverture du lobby pour l'iframe de chat
-    useEffect(() => {
-        fetch("/api/lobby.php")
-            .then(reponse => reponse.json())
-            .then(result => {
-                if (result && result !== "INVALID_KEY") {
-                    setKey(result);
-                } else if (result?.key) {
-                    setKey(result.key);
-                }
-            })
-            .catch(() => {});
-    }, []);
-
-    // Injecte le thème visuel Magix dans l'iframe du chat externe via postMessage
-    const applyStyles = () => {
-        let styles = {
-            fontColor : "#fef3c7",
-            backgroundColor : "rgba(20, 16, 13, 0.85)",
-            fontGoogleName : "Cinzel",
-            fontSize : "13px",
-            hideIcons : false,
-            inputBackgroundColor : "rgba(28, 25, 23, 0.95)",
-            inputFontColor : "#fef3c7",
-            height : "356px",
-            padding: "6px",
-            memberListFontColor : "#fbbf24",
-            borderColor : "rgba(217, 119, 6, 0.4)",
-            memberListBackgroundColor : "rgba(12, 10, 9, 0.95)",
-            hideScrollBar: true,
-        };
-
-        setTimeout(() => {
-            if (chatRef.current?.contentWindow) {
-                chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
-            }
-        }, 100);
-
-        setTimeout(() => {
-            if (chatRef.current?.contentWindow) {
-                chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
-            }
-        }, 500);
-    };
-
     // Déconnecte le joueur côté serveur et le renvoie vers la page de connexion
     const handleLogout = () => {
         fetch("/api/logout.php")
@@ -165,6 +118,7 @@ export default function Lobby() {
               if (result == "INVALID_KEY") {
                   setErrorMessage("Clé invalide lors de la déconnexion");
               } else {
+                  localStorage.removeItem("username");
                   navigate("/");
               }
           })
@@ -435,17 +389,7 @@ export default function Lobby() {
             <footer className={`relative z-30 pb-3 px-4 flex flex-col items-center gap-2.5 pointer-events-none transition-opacity duration-700 ${
                 zoomingTarget ? "opacity-0" : "opacity-100"
             }`}>
-                <div className="pointer-events-auto rounded-2xl overflow-hidden border border-amber-500/30 shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.2)] backdrop-blur-md bg-stone-950/80">
-                    <iframe 
-                        ref={chatRef} 
-                        width={700} 
-                        height={365} 
-                        onLoad={applyStyles} 
-                        src={`https://magix.apps-de-cours.com/server/chat/${key}`}
-                        className="block border-none max-w-full"
-                        title="Chat Magix"
-                    />
-                </div>
+                <Chat variant="inline" collapsible={false} width={700} height={365} />
 
                 {/* Barre d'observation d'une partie en cours sous le tchat */}
                 <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-stone-950/85 backdrop-blur-md shadow-[0_0_20px_rgba(0,0,0,0.8)]">

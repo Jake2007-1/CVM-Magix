@@ -5,7 +5,8 @@ import HeartIcon from "../components/heartIcon";
 import BoardMinion from "../components/boardMinion";
 import HandCard from "../components/handCard";
 import PlayedCardBanner from "../components/playedCardBanner";
-import { getCardDetails, hasMechanic } from "../utils/cardUtils";
+import Chat from "../components/chat";
+import { getCardDetails, hasMechanic, isBattlecryCard } from "../utils/cardUtils";
 
 // État initial par défaut avant la première réponse de /api/game-state.php
 const defaultGameState = {
@@ -68,6 +69,11 @@ export default function GamePVP() {
     const bannerTimeoutRef = useRef(null);
     // Liste des UID adverses du tour précédent pour détecter les nouvelles invocations
     const prevOpponentBoardUidsRef = useRef(null);
+    // Liste des UID alliés du tour précédent pour détecter les nouveaux déploiements
+    const prevPlayerBoardUidsRef = useRef(null);
+    // UIDs des serviteurs Battlecry en cours d'animation de tremblement (2s)
+    const [shakingMinionUids, setShakingMinionUids] = useState([]);
+    const shakeTimeoutsRef = useRef(new Map());
 
     // Affiche une notification flottante pendant 3 secondes
     const showFeedback = (msg) => {
@@ -89,11 +95,37 @@ export default function GamePVP() {
         }, 3500);
     };
 
+    // Nettoie tous les timers de tremblement Battlecry actifs
+    const clearAllShakeTimeouts = () => {
+        shakeTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
+        shakeTimeoutsRef.current.clear();
+    };
+
+    // Déclenche le tremblement Battlecry sur un serviteur pendant 2 secondes
+    const triggerBattlecryShake = (minionUid) => {
+        if (minionUid === undefined || minionUid === null) return;
+
+        const existingTimeout = shakeTimeoutsRef.current.get(minionUid);
+        if (existingTimeout) {
+            clearTimeout(existingTimeout);
+        }
+
+        setShakingMinionUids(prev => (prev.includes(minionUid) ? prev : [...prev, minionUid]));
+
+        const timeoutId = setTimeout(() => {
+            setShakingMinionUids(prev => prev.filter(uid => uid !== minionUid));
+            shakeTimeoutsRef.current.delete(minionUid);
+        }, 2000);
+
+        shakeTimeoutsRef.current.set(minionUid, timeoutId);
+    };
+
     // Nettoie les timers et redirige vers la connexion si la session/clé expire
     const handleAuthLoss = () => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
         if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+        clearAllShakeTimeouts();
         console.warn("Session expirée ou clé invalide. Redirection vers l'écran de connexion.");
         navigate("/");
     };
@@ -117,6 +149,7 @@ export default function GamePVP() {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
         if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+        clearAllShakeTimeouts();
 
         // Si la partie est déjà terminée, retourne directement sans envoyer SURRENDER
         if (endGameResult) {
@@ -335,6 +368,25 @@ export default function GamePVP() {
                 } else if (data && typeof data === "object") {
                     setIsWaiting(false);
 
+                    // Détection des cartes Battlecry déployées par le joueur (nouveaux UID sur le plateau)
+                    if (Array.isArray(data.board)) {
+                        if (prevPlayerBoardUidsRef.current !== null) {
+                            const newPlayerMinions = data.board.filter(
+                                m => !prevPlayerBoardUidsRef.current.includes(m.uid)
+                            );
+                            newPlayerMinions.forEach(minion => {
+                                const playerDetails = getCardDetails(minion.id);
+                                const playerMechanics = (minion.mechanics && minion.mechanics.length > 0)
+                                    ? minion.mechanics
+                                    : playerDetails.baseMechanics;
+                                if (isBattlecryCard(playerMechanics)) {
+                                    triggerBattlecryShake(minion.uid);
+                                }
+                            });
+                        }
+                        prevPlayerBoardUidsRef.current = data.board.map(m => m.uid);
+                    }
+
                     // Détection des cartes jouées par l'adversaire (nouveaux UID sur le plateau)
                     if (data.opponent && Array.isArray(data.opponent.board)) {
                         const currentOppBoard = data.opponent.board;
@@ -354,6 +406,16 @@ export default function GamePVP() {
                                     image: oppDetails.image,
                                     mechanics: oppMechanics,
                                     isOpponent: true,
+                                });
+
+                                newMinions.forEach(minion => {
+                                    const mDetails = getCardDetails(minion.id);
+                                    const mMechanics = (minion.mechanics && minion.mechanics.length > 0)
+                                        ? minion.mechanics
+                                        : mDetails.baseMechanics;
+                                    if (isBattlecryCard(mMechanics)) {
+                                        triggerBattlecryShake(minion.uid);
+                                    }
                                 });
                             }
                         }
@@ -392,6 +454,7 @@ export default function GamePVP() {
             if (stateTimeout.current) clearTimeout(stateTimeout.current);
             if (countdownInterval.current) clearInterval(countdownInterval.current);
             if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+            clearAllShakeTimeouts();
         };
     }, []);
 
@@ -642,6 +705,7 @@ export default function GamePVP() {
                                         isOpponent={true} 
                                         isValidTarget={isValidTarget}
                                         isDimmed={isDimmed}
+                                        isBattlecryShaking={shakingMinionUids.includes(minion.uid)}
                                         onClick={() => {
                                             if (isValidTarget) {
                                                 handleAttack(minion.uid);
@@ -686,6 +750,7 @@ export default function GamePVP() {
                                         isOpponent={false} 
                                         canAttack={canAttack}
                                         isSelected={isSelected}
+                                        isBattlecryShaking={shakingMinionUids.includes(minion.uid)}
                                         onClick={() => {
                                             if (canAttack) {
                                                 handleSelectAttacker(minion.uid);
@@ -859,6 +924,15 @@ export default function GamePVP() {
                     </div>
                 )}
             </footer>
+
+            {/* Tchat flottant en bas à gauche avec bouton Cacher / Afficher */}
+            <Chat
+                variant="floating"
+                collapsible={true}
+                defaultOpen={false}
+                width={380}
+                height={320}
+            />
 
             {/* ======================================================== */}
             {/* 4. OVERLAY D'ATTENTE D'ADVERSAIRE (WAITING)              */}

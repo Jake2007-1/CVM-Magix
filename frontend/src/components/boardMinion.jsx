@@ -11,6 +11,7 @@ import { getCardDetails, hasMechanic } from "../utils/cardUtils";
  * @param {boolean} [props.canAttack=false] - Vrai si ce serviteur peut attaquer ce tour-ci.
  * @param {boolean} [props.isValidTarget=false] - Vrai si ce serviteur adverse peut être ciblé.
  * @param {boolean} [props.isDimmed=false] - Vrai si la cible est bloquée (ex: par un Taunt).
+ * @param {boolean} [props.isBattlecryShaking=false] - Vrai pendant l'animation Battlecry (2s).
  * @param {Function} [props.onClick] - Callback déclenché au clic sur le socle.
  */
 export default function BoardMinion({ 
@@ -20,6 +21,7 @@ export default function BoardMinion({
     canAttack = false, 
     isValidTarget = false, 
     isDimmed = false,
+    isBattlecryShaking = false,
     onClick 
 }) {
     // Récupère les infos visuelles et fusionne les mécaniques actives avec celles de base
@@ -33,7 +35,7 @@ export default function BoardMinion({
     let borderAndShadowClasses = "";
     if (isOpponent) {
         if (isValidTarget) {
-            borderAndShadowClasses = "border-2 border-red-500 ring-4 ring-red-500/80 shadow-[0_0_22px_rgba(239,68,68,0.9)] cursor-crosshair animate-pulse hover:scale-105 z-20";
+            borderAndShadowClasses = `border-2 border-red-500 ring-4 ring-red-500/80 shadow-[0_0_22px_rgba(239,68,68,0.9)] cursor-crosshair ${isBattlecryShaking ? "" : "animate-pulse"} hover:scale-105 z-20`;
         } else if (isDimmed) {
             borderAndShadowClasses = "border-2 border-stone-800 opacity-40 cursor-not-allowed";
         } else {
@@ -60,7 +62,7 @@ export default function BoardMinion({
             onClick={onClick}
             className={`relative w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden shadow-md transition-all duration-200 group select-none ${borderAndShadowClasses} ${
                 isDivine ? "ring-offset-1 ring-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.5)]" : ""
-            }`}
+            } ${isBattlecryShaking ? "animate-battlecry-shake border-amber-300 ring-2 ring-amber-400/90 z-30" : ""}`}
             title={`${details.name}${formattedMechanic ? ` (${formattedMechanic})` : ""}${canAttack ? " - Prêt à attaquer" : ""}${isValidTarget ? " - Cible valide" : ""}`}
         >
             {/* Image plein format en background */}
@@ -86,6 +88,11 @@ export default function BoardMinion({
 
                 {/* Badges de mécaniques et d'état (sommeil, prêt, attaquant ou cible) */}
                 <div className="flex flex-col items-center gap-0.5 max-w-full">
+                    {isBattlecryShaking && (
+                        <span className="text-[8px] font-magix font-extrabold text-amber-100 bg-gradient-to-r from-amber-600/95 via-orange-500/95 to-amber-600/95 px-1.5 py-0.5 rounded border border-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.9)] uppercase tracking-wider">
+                            ⚡ Battlecry !
+                        </span>
+                    )}
                     {formattedMechanic && (
                         <span className="text-[7px] text-amber-300 font-bold text-center uppercase tracking-tighter bg-stone-950/85 rounded px-1 py-0.5 border border-amber-500/30 truncate max-w-full">
                             {formattedMechanic}

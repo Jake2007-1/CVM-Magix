@@ -4,3 +4,46 @@
 .font-magix {
   font-family: 'Cinzel', Georgia, serif;
 }
+
+@keyframes battlecry-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  15% {
+    transform: translate3d(-4px, -1px, 0) rotate(-3deg);
+  }
+  30% {
+    transform: translate3d(4px, 1px, 0) rotate(3deg);
+  }
+  45% {
+    transform: translate3d(-4px, 1px, 0) rotate(-2.5deg);
+  }
+  60% {
+    transform: translate3d(4px, -1px, 0) rotate(2.5deg);
+  }
+  75% {
+    transform: translate3d(-2px, 0, 0) rotate(-1.5deg);
+  }
+  90% {
+    transform: translate3d(2px, 0, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes battlecry-glow {
+  0% {
+    box-shadow: 0 0 28px 6px rgba(251, 191, 36, 0.95), 0 0 12px 2px rgba(249, 115, 22, 0.85);
+  }
+  75% {
+    box-shadow: 0 0 22px 4px rgba(251, 191, 36, 0.8), 0 0 10px 2px rgba(249, 115, 22, 0.65);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+  }
+}
+
+.animate-battlecry-shake {
+  animation:
+    battlecry-shake 0.25s ease-in-out 8,
+    battlecry-glow 2s ease-out forwards;
+  will-change: transform;
+}

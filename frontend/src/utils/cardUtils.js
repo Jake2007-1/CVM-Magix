@@ -20,3 +20,7 @@ export function hasMechanic(mechanics = [], keyword) {
     const kw = keyword.toLowerCase();
     return mechanics.some(m => m.toLowerCase().includes(kw));
 }
+
+export function isBattlecryCard(mechanics = []) {
+    return hasMechanic(mechanics, "battlecry") || hasMechanic(mechanics, "battle cry");
+}

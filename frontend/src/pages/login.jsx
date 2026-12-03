@@ -12,10 +12,10 @@ export default function Login() {
     // Déclenche l'animation de transition vers le lobby après une connexion réussie
     const [isSuccess, setIsSuccess] = useState(false);
     // Valeurs contrôlées du formulaire de connexion
-    const [data, setData] = useState({
-        username : "",
+    const [data, setData] = useState(() => ({
+        username : localStorage.getItem("username") ?? "",
         password : ""
-    });
+    }));
 
     // Envoie les identifiants au backend PHP et redirige vers /lobby si valide
     const handleSubmit = evt => {
@@ -33,6 +33,7 @@ export default function Login() {
               if (result == "INVALID_USERNAME_PASSWORD") {
                   setShowErrorMessage(true);
               } else {
+                  localStorage.setItem("username", data.username);
                   setIsSuccess(true);
                   // Attend la fin de l'animation de zoom avant de changer de page
                   setTimeout(() => {
