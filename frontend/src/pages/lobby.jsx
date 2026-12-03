@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import lobbyBackground from "../assets/img/backgrounds/lobby_background.png";
 import Chat from "../components/chat";
+import DeckModal from "../components/deckModal";
 
 /**
  * Formate le résultat brut d'un log de partie en libellé et style de badge.
@@ -61,6 +62,11 @@ export default function Lobby() {
     const [isLoadingLogs, setIsLoadingLogs] = useState(false);
     const [isClearingLogs, setIsClearingLogs] = useState(false);
     const [gameLogsError, setGameLogsError] = useState("");
+    // État du modal de gestion de deck (Changer Deck)
+    const [showDeckModal, setShowDeckModal] = useState(false);
+    const [deckKey, setDeckKey] = useState("");
+    const [isLoadingDeckKey, setIsLoadingDeckKey] = useState(false);
+    const [deckKeyError, setDeckKeyError] = useState("");
 
     // Lance une partie PVP ou TRAINING via /api/game-auto-match.php avec animation de zoom
     const handleGame = (evt, type) => {
@@ -118,7 +124,6 @@ export default function Lobby() {
               if (result == "INVALID_KEY") {
                   setErrorMessage("Clé invalide lors de la déconnexion");
               } else {
-                  localStorage.removeItem("username");
                   navigate("/");
               }
           })
@@ -258,6 +263,40 @@ export default function Lobby() {
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [showGameLogs]);
 
+    // Récupère la clé de session Magix pour charger l'iframe de gestion de deck
+    const fetchDeckKey = () => {
+        setIsLoadingDeckKey(true);
+        setDeckKeyError("");
+
+        fetch("/api/lobby.php")
+            .then(reponse => reponse.json())
+            .then(result => {
+                if (result && typeof result === "string" && result !== "INVALID_KEY") {
+                    setDeckKey(result);
+                } else if (result?.key && result.key !== "INVALID_KEY") {
+                    setDeckKey(result.key);
+                } else {
+                    setDeckKeyError("Impossible de récupérer la clé de session");
+                }
+            })
+            .catch(() => {
+                setDeckKeyError("Erreur de connexion au serveur");
+            })
+            .finally(() => {
+                setIsLoadingDeckKey(false);
+            });
+    };
+
+    // Ouvre la modale Changer Deck et charge la clé si nécessaire
+    const handleOpenDeck = () => {
+        if (zoomingTarget) return;
+
+        setShowDeckModal(true);
+        if (!deckKey && !isLoadingDeckKey) {
+            fetchDeckKey();
+        }
+    };
+
     return (
         <div className="relative w-screen h-screen overflow-hidden bg-stone-950 select-none">
             {/* Scène avec arrière-plan et boutons verrouillés sur les tables */}
@@ -385,7 +424,7 @@ export default function Lobby() {
                 </div>
             </header>
 
-            {/* Bas de l'écran : Tchat iframe, Observation & Game Logs */}
+            {/* Bas de l'écran : Tchat iframe, Observation, Game Logs & Changer Deck */}
             <footer className={`relative z-30 pb-3 px-4 flex flex-col items-center gap-2.5 pointer-events-none transition-opacity duration-700 ${
                 zoomingTarget ? "opacity-0" : "opacity-100"
             }`}>
@@ -412,8 +451,8 @@ export default function Lobby() {
                     </button>
                 </div>
 
-                {/* Bouton Game Logs sous la barre Observe */}
-                <div className="pointer-events-auto flex justify-center">
+                {/* Boutons Game Logs et Changer Deck sous la barre Observe */}
+                <div className="pointer-events-auto flex flex-col items-center gap-2.5">
                     <button
                         type="button"
                         onClick={handleGameLogs}
@@ -421,6 +460,15 @@ export default function Lobby() {
                         className="px-6 py-2 rounded-xl font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-amber-200 bg-stone-950/85 hover:bg-amber-950/70 border border-amber-500/60 hover:border-amber-400 shadow-[0_0_15px_rgba(0,0,0,0.7),0_0_15px_rgba(217,119,6,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md disabled:opacity-50 disabled:cursor-default"
                     >
                         Game Logs
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleOpenDeck}
+                        disabled={!!zoomingTarget}
+                        className="px-6 py-2 rounded-xl font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-amber-200 bg-stone-950/85 hover:bg-amber-950/70 border border-amber-500/60 hover:border-amber-400 shadow-[0_0_15px_rgba(0,0,0,0.7),0_0_15px_rgba(217,119,6,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md disabled:opacity-50 disabled:cursor-default"
+                    >
+                        Changer Deck
                     </button>
                 </div>
             </footer>
@@ -524,6 +572,16 @@ export default function Lobby() {
                     </div>
                 </div>
             )}
+
+            {/* Modal d'édition de deck (Changer Deck) */}
+            <DeckModal
+                isOpen={showDeckModal}
+                onClose={() => setShowDeckModal(false)}
+                sessionKey={deckKey}
+                isLoading={isLoadingDeckKey}
+                error={deckKeyError}
+                onRetry={fetchDeckKey}
+            />
         </div>
     );
 }

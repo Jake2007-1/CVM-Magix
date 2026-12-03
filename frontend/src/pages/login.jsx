@@ -33,7 +33,6 @@ export default function Login() {
               if (result == "INVALID_USERNAME_PASSWORD") {
                   setShowErrorMessage(true);
               } else {
-                  localStorage.setItem("username", data.username);
                   setIsSuccess(true);
                   // Attend la fin de l'animation de zoom avant de changer de page
                   setTimeout(() => {
@@ -116,7 +115,11 @@ export default function Login() {
                             disabled={isSuccess}
                             value={data.username}
                             placeholder="Entrez votre nom..."
-                            onChange={evt => setData({ ...data, username: evt.target.value })}
+                            onChange={evt => {
+                                const nextUsername = evt.target.value;
+                                localStorage.setItem("username", nextUsername);
+                                setData({ ...data, username: nextUsername });
+                            }}
                             className="w-full px-4 py-2.5 rounded-lg bg-stone-900/90 border border-amber-700/50 text-amber-100 placeholder-stone-500 text-sm transition-all duration-200 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 focus:bg-stone-900 shadow-inner disabled:opacity-50"
                         />
                     </div>
