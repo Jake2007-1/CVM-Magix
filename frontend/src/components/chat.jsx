@@ -61,8 +61,8 @@ export default function Chat({
             hideIcons: false,
             inputBackgroundColor: "rgba(28, 25, 23, 0.95)",
             inputFontColor: "#fef3c7",
-            height: `${Math.max(100, height - 9)}px`,
-            padding: "6px",
+            height: `${Math.max(100, height)}px`,
+            padding: "6px 0",
             memberListFontColor: "#fbbf24",
             borderColor: "rgba(217, 119, 6, 0.4)",
             memberListBackgroundColor: "rgba(12, 10, 9, 0.95)",
@@ -80,7 +80,12 @@ export default function Chat({
                 chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
             }
         }, 500);
-        styleTimeoutsRef.current = [t1, t2];
+        const t3 = setTimeout(() => {
+            if (chatRef.current?.contentWindow) {
+                chatRef.current.contentWindow.postMessage(JSON.stringify(styles), "*");
+            }
+        }, 1200);
+        styleTimeoutsRef.current = [t1, t2, t3];
     }, [height, clearStyleTimeouts]);
 
     // Réapplique le style lorsque le tchat devient visible ou que la clé arrive
@@ -102,9 +107,10 @@ export default function Chat({
             ref={chatRef}
             width={width}
             height={height}
+            scrolling="no"
             onLoad={applyStyles}
             src={`https://magix.apps-de-cours.com/server/chat/${key}`}
-            className="block border-none max-w-full"
+            className="block border-none max-w-full overflow-hidden"
             title="Chat Magix"
         />
     ) : (
