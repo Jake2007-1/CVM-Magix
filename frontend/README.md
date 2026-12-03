@@ -78,10 +78,12 @@
 - **Doré / orange intense temporaire (2 s, `battlecry-glow`)** : serviteur **Battlecry** venant d'entrer en jeu et déclenchant son effet.
 
 ## 2. Dans la main du joueur (`src/components/handCard.jsx`)
-- **Doré / ambre intense (anneau épais)** : carte **sélectionnée**, prête à être posée sur le plateau.
-- **Doré / ambre au survol** : carte actuellement **survolée** par le curseur.
-- **Bordure dorée plus marquée (`border-amber-400`)** : carte avec **Provocation (*Taunt*)**.
-- **Anneau bleu ciel (`ring-sky-400/80`)** : carte avec **Bouclier divin (*Divine Shield*)**.
+- **Doré / ambre intense (anneau épais)** : carte **jouable et sélectionnée**, prête à être posée sur le plateau.
+- **Doré / ambre au survol** : carte **jouable** actuellement **survolée** par le curseur.
+- **Mauve / violet permanent (s'intensifiant au survol)** : carte **non jouable** actuellement (manque de mana, plateau plein à 7 serviteurs ou tour adverse).
+- **Mauve / violet intense (anneau épais)** : carte **non jouable et sélectionnée**.
+- **Bordure dorée plus marquée (`border-amber-400`)** : carte jouable (non sélectionnée) avec **Provocation (*Taunt*)**.
+- **Anneau bleu ciel (`ring-sky-400/80`)** : carte jouable (non sélectionnée) avec **Bouclier divin (*Divine Shield*)**.
 
 ## 3. Emplacements du plateau et bannière (`src/pages/gamePVP.jsx`, `src/components/playedCardBanner.jsx`)
 - **Emplacement vide avec glow doré** : une carte en main est sélectionnée et peut être posée sur cet emplacement.

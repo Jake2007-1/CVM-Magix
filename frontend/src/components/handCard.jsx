@@ -9,9 +9,10 @@ import { getCardDetails, hasMechanic } from "../utils/cardUtils";
  * @param {number} props.index - Position de la carte dans la main.
  * @param {number} props.totalCards - Nombre total de cartes en main pour l'angle d'éventail.
  * @param {boolean} props.isSelected - Indique si la carte est actuellement sélectionnée.
+ * @param {boolean} [props.canPlay=true] - Indique si la carte peut être jouée actuellement.
  * @param {Function} props.onSelect - Callback déclenché au clic sur la carte.
  */
-export default function HandCard({ card, index, totalCards, isSelected, onSelect }) {
+export default function HandCard({ card, index, totalCards, isSelected, canPlay = true, onSelect }) {
     // Récupère l'illustration, le nom et les mécaniques de base depuis cartes.json
     const details = getCardDetails(card.id);
     const allMechanics = (card.mechanics && card.mechanics.length > 0) ? card.mechanics : details.baseMechanics;
@@ -24,21 +25,28 @@ export default function HandCard({ card, index, totalCards, isSelected, onSelect
     const mid = (totalCards - 1) / 2;
     const rotation = (index - mid) * angleStep;
 
+    let cardStateClasses = "";
+    if (isSelected && canPlay) {
+        cardStateClasses = "-translate-y-10 scale-110 z-50 border-amber-300 ring-4 ring-amber-400 shadow-[0_0_35px_rgba(245,158,11,1)]";
+    } else if (isSelected && !canPlay) {
+        cardStateClasses = "-translate-y-10 scale-110 z-50 border-purple-300 ring-4 ring-purple-400 shadow-[0_0_35px_rgba(168,85,247,1)]";
+    } else if (!isSelected && !canPlay) {
+        cardStateClasses = "border-purple-400/90 ring-2 ring-purple-500/70 shadow-[0_0_22px_rgba(168,85,247,0.8)] hover:-translate-y-8 hover:scale-110 hover:z-40 hover:border-purple-300 hover:ring-purple-400 hover:shadow-[0_0_30px_rgba(192,132,252,0.95)]";
+    } else {
+        cardStateClasses = `shadow-2xl hover:-translate-y-8 hover:scale-110 hover:z-40 hover:border-amber-400 hover:shadow-[0_0_25px_rgba(245,158,11,0.8)] ${
+            isTaunt ? "border-amber-400" : "border-amber-500/80"
+        } ${isDivine ? "ring-2 ring-sky-400/80" : ""}`;
+    }
+
     return (
         <div 
             onClick={onSelect}
-            className={`relative w-28 h-44 sm:w-34 sm:h-52 rounded-2xl overflow-hidden border-2 shadow-2xl cursor-pointer transition-all duration-200 group select-none ${
-                isSelected
-                    ? "-translate-y-10 scale-110 z-50 border-amber-300 ring-4 ring-amber-400 shadow-[0_0_35px_rgba(245,158,11,1)]"
-                    : `hover:-translate-y-8 hover:scale-110 hover:z-40 hover:border-amber-400 hover:shadow-[0_0_25px_rgba(245,158,11,0.8)] ${
-                        isTaunt ? "border-amber-400" : "border-amber-500/80"
-                    }`
-            } ${isDivine ? "ring-2 ring-sky-400/80" : ""}`}
+            className={`relative w-28 h-44 sm:w-34 sm:h-52 rounded-2xl overflow-hidden border-2 cursor-pointer transition-all duration-200 group select-none ${cardStateClasses}`}
             style={{
                 // Redresse la carte lorsqu'elle est sélectionnée
                 transform: isSelected ? "rotate(0deg)" : `rotate(${rotation}deg)`,
             }}
-            title={`${details.name}${formattedMechanic ? ` - ${formattedMechanic}` : ""}`}
+            title={`${details.name}${formattedMechanic ? ` - ${formattedMechanic}` : ""}${!canPlay ? " (Non jouable)" : ""}`}
         >
             {/* Image en background */}
             {details.image ? (

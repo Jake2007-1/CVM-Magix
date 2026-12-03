@@ -260,6 +260,10 @@ export default function GamePVP() {
             showFeedback("Pas assez de mana !");
             return;
         }
+        if ((currentGameState.board?.length || 0) >= 7) {
+            showFeedback("Votre plateau est plein !");
+            return;
+        }
 
         const details = getCardDetails(cardToPlay.id);
         const cardMechanics = (cardToPlay.mechanics && cardToPlay.mechanics.length > 0)
@@ -486,6 +490,7 @@ export default function GamePVP() {
     });
     const hasOpponentTaunt = oppTauntMinions.length > 0;
     const canAttackOpponentHero = selectedAttackerUid !== null && !hasOpponentTaunt;
+    const isBoardFull = (currentGameState.board?.length || 0) >= 7;
 
     return (
         <div 
@@ -908,16 +913,20 @@ export default function GamePVP() {
             {/* ======================================================== */}
             <footer className={`relative z-30 flex justify-center items-end -space-x-3 sm:-space-x-4 pb-2 px-4 overflow-visible min-h-[12rem] ${isActionPending ? "pointer-events-none opacity-80 cursor-wait" : "pointer-events-auto"}`}>
                 {currentGameState.hand && currentGameState.hand.length > 0 ? (
-                    currentGameState.hand.map((card, index) => (
-                        <HandCard 
-                            key={card.uid || `hand-${card.id}-${index}`} 
-                            card={card} 
-                            index={index} 
-                            totalCards={currentGameState.hand.length} 
-                            isSelected={selectedCardUid === card.uid}
-                            onSelect={() => handleSelectCard(card.uid)}
-                        />
-                    ))
+                    currentGameState.hand.map((card, index) => {
+                        const canPlay = currentGameState.yourTurn && !isBoardFull && card.cost <= currentGameState.mp;
+                        return (
+                            <HandCard 
+                                key={card.uid || `hand-${card.id}-${index}`} 
+                                card={card} 
+                                index={index} 
+                                totalCards={currentGameState.hand.length} 
+                                isSelected={selectedCardUid === card.uid}
+                                canPlay={canPlay}
+                                onSelect={() => handleSelectCard(card.uid)}
+                            />
+                        );
+                    })
                 ) : (
                     <div className="mb-6 px-4 py-1.5 rounded-full bg-stone-950/70 border border-stone-800 text-stone-500 font-magix text-xs tracking-wider">
                         Votre main est vide
