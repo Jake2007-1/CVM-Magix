@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import HeartIcon from "../components/heartIcon";
 import BoardMinion from "../components/boardMinion";
 import HandCard from "../components/handCard";
+import PlayedCardBanner from "../components/playedCardBanner";
 import { getCardDetails, hasMechanic } from "../utils/cardUtils";
 
 const defaultGameState = {
@@ -47,10 +48,34 @@ export default function GamePVP() {
     const [pendingAction, setPendingAction] = useState(null);
     const isActionPending = pendingAction !== null;
     const prevYourTurnRef = useRef(null);
+    const [activeCardBanner, setActiveCardBanner] = useState(null);
+    const bannerTimeoutRef = useRef(null);
+    const prevOpponentBoardUidsRef = useRef(null);
 
     const showFeedback = (msg) => {
         setActionFeedback(msg);
         setTimeout(() => setActionFeedback(""), 3000);
+    };
+
+    const triggerCardBanner = (cardInfo) => {
+        if (!cardInfo) return;
+        if (bannerTimeoutRef.current) {
+            clearTimeout(bannerTimeoutRef.current);
+            bannerTimeoutRef.current = null;
+        }
+        setActiveCardBanner(cardInfo);
+        bannerTimeoutRef.current = setTimeout(() => {
+            setActiveCardBanner(null);
+            bannerTimeoutRef.current = null;
+        }, 3500);
+    };
+
+    const handleAuthLoss = () => {
+        if (stateTimeout.current) clearTimeout(stateTimeout.current);
+        if (countdownInterval.current) clearInterval(countdownInterval.current);
+        if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+        console.warn("Session expirée ou clé invalide. Redirection vers l'écran de connexion.");
+        navigate("/");
     };
 
     const handleSelectCard = (uid) => {
@@ -68,11 +93,45 @@ export default function GamePVP() {
     const handleReturnToLobby = () => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
         if (countdownInterval.current) clearInterval(countdownInterval.current);
-        navigate("/lobby");
+        if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+
+        if (endGameResult) {
+            navigate("/lobby");
+            return;
+        }
+
+        if (isActionPendingRef.current) return;
+        isActionPendingRef.current = true;
+        setPendingAction("SURRENDER");
+
+        const formData = new FormData();
+        formData.append("type", "SURRENDER");
+
+        fetch("/api/game-action.php", {
+            method: "POST",
+            body: formData,
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result === "INVALID_KEY" || result === "UNAUTHORIZED" || result === "INVALID_USERNAME_PASSWORD") {
+                handleAuthLoss();
+                return;
+            }
+            navigate("/lobby");
+        })
+        .catch(err => {
+            console.error("Erreur lors de l'abandon de la partie", err);
+            navigate("/lobby");
+        })
+        .finally(() => {
+            isActionPendingRef.current = false;
+            setPendingAction(null);
+        });
     };
 
     const triggerEndGame = (resultType) => {
         if (stateTimeout.current) clearTimeout(stateTimeout.current);
+        if (countdownInterval.current) clearInterval(countdownInterval.current);
         setEndGameResult(resultType);
         setCountdown(5);
 
@@ -82,6 +141,7 @@ export default function GamePVP() {
             setCountdown(secondsLeft);
             if (secondsLeft <= 0) {
                 clearInterval(countdownInterval.current);
+                countdownInterval.current = null;
                 navigate("/lobby");
             }
         }, 1000);
@@ -107,6 +167,10 @@ export default function GamePVP() {
         })
         .then(res => res.json())
         .then(result => {
+            if (result === "INVALID_KEY" || result === "UNAUTHORIZED" || result === "INVALID_USERNAME_PASSWORD") {
+                handleAuthLoss();
+                return;
+            }
             if (typeof result === "string" && result !== "OK") {
                 showFeedback(result);
             }
@@ -136,7 +200,37 @@ export default function GamePVP() {
             return;
         }
 
+        const details = getCardDetails(cardToPlay.id);
+        const cardMechanics = (cardToPlay.mechanics && cardToPlay.mechanics.length > 0)
+            ? cardToPlay.mechanics
+            : details.baseMechanics;
+
+        triggerCardBanner({
+            name: details.name,
+            image: details.image,
+            mechanics: cardMechanics,
+            isOpponent: false,
+        });
+
         sendGameAction("PLAY", { uid: selectedCardUid }, "Erreur lors du placement de la carte");
+    };
+
+    const handleHeroPower = () => {
+        if (isActionPendingRef.current) return;
+        if (!currentGameState.yourTurn) {
+            showFeedback("Ce n'est pas votre tour !");
+            return;
+        }
+        if (currentGameState.heroPowerAlreadyUsed) {
+            showFeedback("Pouvoir héroïque déjà utilisé ce tour-ci !");
+            return;
+        }
+        if (currentGameState.mp < 2) {
+            showFeedback("Pas assez de mana !");
+            return;
+        }
+
+        sendGameAction("HERO_POWER", {}, "Erreur lors du pouvoir héroïque");
     };
 
     const handleAttack = (targetUid) => {
@@ -190,6 +284,11 @@ export default function GamePVP() {
                     }
                 }
 
+                if (data === "INVALID_KEY" || data === "UNAUTHORIZED" || data === "INVALID_USERNAME_PASSWORD") {
+                    handleAuthLoss();
+                    return;
+                }
+
                 if (data === "WAITING") {
                     setIsWaiting(true);
                 } else if (data === "LAST_GAME_WON") {
@@ -202,6 +301,32 @@ export default function GamePVP() {
                     return;
                 } else if (data && typeof data === "object") {
                     setIsWaiting(false);
+
+                    // Détection des cartes jouées par l'adversaire
+                    if (data.opponent && Array.isArray(data.opponent.board)) {
+                        const currentOppBoard = data.opponent.board;
+                        if (prevOpponentBoardUidsRef.current !== null) {
+                            const newMinions = currentOppBoard.filter(
+                                m => !prevOpponentBoardUidsRef.current.includes(m.uid)
+                            );
+                            if (newMinions.length > 0) {
+                                const latestMinion = newMinions[newMinions.length - 1];
+                                const oppDetails = getCardDetails(latestMinion.id);
+                                const oppMechanics = (latestMinion.mechanics && latestMinion.mechanics.length > 0)
+                                    ? latestMinion.mechanics
+                                    : oppDetails.baseMechanics;
+
+                                triggerCardBanner({
+                                    name: oppDetails.name,
+                                    image: oppDetails.image,
+                                    mechanics: oppMechanics,
+                                    isOpponent: true,
+                                });
+                            }
+                        }
+                        prevOpponentBoardUidsRef.current = currentOppBoard.map(m => m.uid);
+                    }
+
                     SetCurrentGameState(prevState => {
                         // Détecte le passage de tour (false -> true) pour incrémenter le compteur de tours local
                         if (prevYourTurnRef.current === false && data.yourTurn === true) {
@@ -232,6 +357,7 @@ export default function GamePVP() {
         return () => {
             if (stateTimeout.current) clearTimeout(stateTimeout.current);
             if (countdownInterval.current) clearInterval(countdownInterval.current);
+            if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
         };
     }, []);
 
@@ -276,9 +402,18 @@ export default function GamePVP() {
             {/* Voile sombre d'ambiance pour faire ressortir les cartes et les socles */}
             <div className="absolute inset-0 bg-black/40 pointer-events-none" />
 
+            {/* Bannière d'affichage des mécaniques lors d'une carte jouée */}
+            <PlayedCardBanner 
+                cardEvent={activeCardBanner} 
+                onDismiss={() => {
+                    if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+                    setActiveCardBanner(null);
+                }} 
+            />
+
             {/* Notification flottante d'action / avertissement */}
             {actionFeedback && (
-                <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-amber-950/95 border border-amber-500/60 text-amber-200 text-xs sm:text-sm font-magix tracking-wide shadow-[0_0_20px_rgba(245,158,11,0.5)] backdrop-blur-md animate-in fade-in slide-in-from-top-2 flex items-center gap-2 pointer-events-none">
+                <div className={`absolute ${activeCardBanner ? "top-32" : "top-14"} left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-amber-950/95 border border-amber-500/60 text-amber-200 text-xs sm:text-sm font-magix tracking-wide shadow-[0_0_20px_rgba(245,158,11,0.5)] backdrop-blur-md animate-in fade-in slide-in-from-top-2 flex items-center gap-2 pointer-events-none`}>
                     <span>⚠️</span>
                     <span>{actionFeedback}</span>
                 </div>
@@ -439,6 +574,11 @@ export default function GamePVP() {
                                     <div className="font-magix text-xs font-bold text-amber-200 tracking-wider uppercase">
                                         {currentGameState["opponent"]["username"]}
                                     </div>
+                                    {currentGameState["opponent"].heroClass && (
+                                        <div className="inline-flex items-center px-1.5 py-0.2 rounded bg-amber-950/60 border border-amber-500/30 text-[9px] font-magix font-semibold text-amber-300/90 tracking-wide uppercase shadow-sm">
+                                            {currentGameState["opponent"].heroClass}
+                                        </div>
+                                    )}
                                     {/* Cristaux de Mana adverse */}
                                     <div className="flex items-center gap-1 mt-0.5 text-[11px] text-sky-400 font-mono">
                                         <span>💎</span>
@@ -563,6 +703,11 @@ export default function GamePVP() {
                                 <div className="font-magix text-sm font-bold text-amber-200 tracking-wider uppercase">
                                     Joueur
                                 </div>
+                                {currentGameState.heroClass && (
+                                    <div className="inline-flex items-center px-1.5 py-0.2 rounded bg-amber-950/60 border border-amber-500/30 text-[9px] font-magix font-semibold text-amber-300/90 tracking-wide uppercase shadow-sm">
+                                        {currentGameState.heroClass}
+                                    </div>
+                                )}
                                 {/* Jauge et Cristaux de Mana */}
                                 <div className="flex items-center gap-2 mt-1">
                                     <span className="text-sky-400 text-xs">💎</span>
@@ -588,8 +733,18 @@ export default function GamePVP() {
                         {/* Pouvoir héroïque joueur */}
                         <button
                             type="button"
-                            className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-600 to-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center text-stone-950 font-bold hover:scale-105 active:scale-95 transition-all shadow-[0_0_15px_rgba(245,158,11,0.35)] cursor-pointer group"
-                            title="Pouvoir héroïque (2 Mana)"
+                            onClick={handleHeroPower}
+                            disabled={isActionPending || !currentGameState.yourTurn || currentGameState.heroPowerAlreadyUsed || currentGameState.mp < 2}
+                            className={`w-12 h-12 rounded-full bg-gradient-to-br from-amber-600 to-amber-900 border-2 border-amber-400 flex flex-col items-center justify-center text-stone-950 font-bold transition-all shadow-[0_0_15px_rgba(245,158,11,0.35)] group ${
+                                isActionPending || !currentGameState.yourTurn || currentGameState.heroPowerAlreadyUsed || currentGameState.mp < 2
+                                    ? "opacity-50 cursor-not-allowed"
+                                    : "hover:scale-105 active:scale-95 cursor-pointer"
+                            }`}
+                            title={
+                                currentGameState.heroPowerAlreadyUsed
+                                    ? "Pouvoir héroïque déjà utilisé ce tour"
+                                    : "Pouvoir héroïque (2 Mana)"
+                            }
                         >
                             <span className="text-xs group-hover:scale-110 transition-transform">⚡</span>
                             <span className="text-[10px] text-amber-200 font-mono font-black leading-none">2</span>

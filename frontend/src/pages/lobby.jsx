@@ -8,6 +8,7 @@ export default function Lobby() {
     const [_isSuccess, setIsSuccess] = useState(false);
     const [zoomingTarget, setZoomingTarget] = useState(null); // 'pvp' | 'training' | null
     const [key, setKey] = useState("");
+    const [observePlayerName, setObservePlayerName] = useState("");
     const chatRef = useRef(null);
 
     const handleGame = (evt, type) => {
@@ -79,7 +80,7 @@ export default function Lobby() {
             hideIcons : false,
             inputBackgroundColor : "rgba(28, 25, 23, 0.95)",
             inputFontColor : "#fef3c7",
-            height : "240px",
+            height : "356px",
             padding: "6px",
             memberListFontColor : "#fbbf24",
             borderColor : "rgba(217, 119, 6, 0.4)",
@@ -113,6 +114,64 @@ export default function Lobby() {
           .catch(() => {
               setErrorMessage("Erreur lors de la déconnexion");
           });
+    };
+
+    const handleObserve = (evt) => {
+        evt?.preventDefault();
+        if (zoomingTarget) return;
+
+        const trimmedUsername = observePlayerName.trim();
+        if (!trimmedUsername) {
+            setErrorMessage("Veuillez entrer un nom de joueur");
+            return;
+        }
+
+        setErrorMessage("");
+        setZoomingTarget("observe");
+
+        let formData = new FormData();
+        formData.append("username", trimmedUsername);
+
+        const startTime = Date.now();
+        const minAnimationTime = 1600;
+
+        fetch("/api/game-observe.php", {
+                method: "POST",
+                body: formData,
+            })
+            .then(reponse => reponse.json())
+            .then(result => {
+                let data = result;
+                if (typeof result === "string") {
+                    try {
+                        data = JSON.parse(result);
+                    } catch {
+                        data = result;
+                    }
+                }
+
+                const isValid = data === "WAITING" || (data !== null && typeof data === "object");
+
+                if (isValid) {
+                    setIsSuccess(true);
+                    const elapsed = Date.now() - startTime;
+                    const remaining = Math.max(0, minAnimationTime - elapsed);
+                    setTimeout(() => {
+                        navigate("/gamePVP", { state: { observeUsername: trimmedUsername } });
+                    }, remaining);
+                } else {
+                    setZoomingTarget(null);
+                    setErrorMessage(
+                        typeof data === "string" && data
+                            ? data
+                            : "Impossible d'observer ce joueur"
+                    );
+                } 
+            })
+            .catch(() => {
+                setZoomingTarget(null);
+                setErrorMessage("Erreur de connexion au serveur de jeu");
+            });
     };
 
     return (
@@ -242,20 +301,40 @@ export default function Lobby() {
                 </div>
             </header>
 
-            {/* Bas de l'écran : Tchat iframe */}
-            <footer className={`relative z-30 pb-3 px-4 flex justify-center pointer-events-none transition-opacity duration-700 ${
+            {/* Bas de l'écran : Tchat iframe & Observation */}
+            <footer className={`relative z-30 pb-3 px-4 flex flex-col items-center gap-3 pointer-events-none transition-opacity duration-700 ${
                 zoomingTarget ? "opacity-0" : "opacity-100"
             }`}>
                 <div className="pointer-events-auto rounded-2xl overflow-hidden border border-amber-500/30 shadow-[0_0_30px_rgba(0,0,0,0.85),0_0_15px_rgba(217,119,6,0.2)] backdrop-blur-md bg-stone-950/80">
                     <iframe 
                         ref={chatRef} 
                         width={700} 
-                        height={240} 
+                        height={365} 
                         onLoad={applyStyles} 
                         src={`https://magix.apps-de-cours.com/server/chat/${key}`}
                         className="block border-none max-w-full"
                         title="Chat Magix"
                     />
+                </div>
+
+                <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-xl border border-amber-500/30 bg-stone-950/85 backdrop-blur-md shadow-[0_0_20px_rgba(0,0,0,0.8)]">
+                    <input
+                        type="text"
+                        placeholder="player name"
+                        value={observePlayerName}
+                        onChange={evt => setObservePlayerName(evt.target.value)}
+                        onKeyDown={evt => { if (evt.key === "Enter") handleObserve(evt); }}
+                        disabled={!!zoomingTarget}
+                        className="w-56 sm:w-64 px-3.5 py-2 rounded-lg bg-stone-900/90 border border-amber-700/50 text-amber-100 placeholder-stone-500 text-sm transition-all duration-200 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 focus:bg-stone-900 shadow-inner disabled:opacity-50"
+                    />
+                    <button
+                        type="button"
+                        onClick={handleObserve}
+                        disabled={!!zoomingTarget}
+                        className="px-5 py-2 rounded-lg font-magix font-bold text-xs sm:text-sm tracking-wider uppercase text-amber-200 bg-stone-900/90 hover:bg-amber-950/70 border border-amber-500/60 hover:border-amber-400 shadow-[0_0_15px_rgba(217,119,6,0.2)] hover:shadow-[0_0_20px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                    >
+                        Observe
+                    </button>
                 </div>
             </footer>
         </div>
