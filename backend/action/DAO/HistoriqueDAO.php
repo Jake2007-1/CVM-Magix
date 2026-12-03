@@ -26,7 +26,7 @@
         public static function getGames() {
             $connection = Connection::getConnection();
 
-            $statement = $connection->prepare("SELECT adversaire, result FROM game_logs");
+            $statement = $connection->prepare("SELECT id, adversaire, result, created_at FROM game_logs ORDER BY created_at DESC, id DESC");
             $statement->execute();
 
             return $statement->fetchAll(PDO::FETCH_ASSOC);

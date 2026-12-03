@@ -45,6 +45,56 @@ function formatGameLogResult(rawResult) {
 }
 
 /**
+ * Calcule le nombre de victoires, de défaites et le win rate (%) à partir des logs.
+ */
+function computeGameLogsStats(logs) {
+    let wins = 0;
+    let losses = 0;
+
+    for (const log of logs) {
+        const { label } = formatGameLogResult(log.result);
+        if (label === "Victoire") {
+            wins += 1;
+        } else if (label === "Défaite") {
+            losses += 1;
+        }
+    }
+
+    const total = wins + losses;
+    const rawRate = total > 0 ? (wins / total) * 100 : 0;
+    const winRate = Math.round(rawRate * 10) / 10;
+    const formattedWinRate = Number.isInteger(winRate)
+        ? `${winRate}%`
+        : `${winRate.toFixed(1)}%`;
+
+    return { wins, losses, total, winRate, formattedWinRate };
+}
+
+/**
+ * Formate un timestamp PostgreSQL en date et heure lisibles (fr-CA).
+ */
+function formatGameLogDate(rawDate) {
+    if (!rawDate) {
+        return "—";
+    }
+
+    const normalized = String(rawDate)
+        .trim()
+        .replace(" ", "T")
+        .replace(/(\.\d{3})\d+/, "$1");
+    const date = new Date(normalized);
+
+    if (Number.isNaN(date.getTime())) {
+        return String(rawDate);
+    }
+
+    return new Intl.DateTimeFormat("fr-CA", {
+        dateStyle: "medium",
+        timeStyle: "short",
+    }).format(date);
+}
+
+/**
  * Page du salon (Lobby) : lancement de parties PVP/Entraînement, chat et observation.
  */
 export default function Lobby() {
@@ -67,6 +117,8 @@ export default function Lobby() {
     const [deckKey, setDeckKey] = useState("");
     const [isLoadingDeckKey, setIsLoadingDeckKey] = useState(false);
     const [deckKeyError, setDeckKeyError] = useState("");
+
+    const gameLogsStats = computeGameLogsStats(gameLogs);
 
     // Lance une partie PVP ou TRAINING via /api/game-auto-match.php avec animation de zoom
     const handleGame = (evt, type) => {
@@ -480,7 +532,7 @@ export default function Lobby() {
                     onClick={() => setShowGameLogs(false)}
                 >
                     <div
-                        className="w-full max-w-lg rounded-2xl border border-amber-500/50 bg-stone-950/95 shadow-[0_0_40px_rgba(0,0,0,0.9),0_0_25px_rgba(245,158,11,0.25)] overflow-hidden"
+                        className="w-full max-w-xl rounded-2xl border border-amber-500/50 bg-stone-950/95 shadow-[0_0_40px_rgba(0,0,0,0.9),0_0_25px_rgba(245,158,11,0.25)] overflow-hidden"
                         onClick={evt => evt.stopPropagation()}
                     >
                         {/* En-tête du modal */}
@@ -497,6 +549,38 @@ export default function Lobby() {
                                 ✕
                             </button>
                         </div>
+
+                        {/* Résumé du win rate actuel (fixe au-dessus de la liste scrollable) */}
+                        {!isLoadingLogs && !gameLogsError && gameLogsStats.total > 0 && (
+                            <div className="px-5 py-3 border-b border-amber-500/20 bg-stone-900/50 flex flex-col gap-2">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-baseline gap-2">
+                                        <span className="text-xs font-magix uppercase tracking-wider text-amber-300/80">
+                                            Win Rate
+                                        </span>
+                                        <span className={`font-magix text-lg font-extrabold tracking-wide ${
+                                            gameLogsStats.winRate >= 50 ? "text-emerald-300" : "text-red-300"
+                                        }`}>
+                                            {gameLogsStats.formattedWinRate}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs font-mono">
+                                        <span className="text-emerald-300 font-semibold">{gameLogsStats.wins}V</span>
+                                        <span className="text-stone-600">/</span>
+                                        <span className="text-red-300 font-semibold">{gameLogsStats.losses}D</span>
+                                        <span className="text-stone-400">
+                                            ({gameLogsStats.total} {gameLogsStats.total > 1 ? "parties" : "partie"})
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-red-950/80 border border-stone-800 overflow-hidden">
+                                    <div
+                                        className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300"
+                                        style={{ width: `${gameLogsStats.winRate}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
 
                         {/* Contenu scrollable */}
                         <div className="max-h-[60vh] overflow-y-auto p-5">
@@ -517,6 +601,7 @@ export default function Lobby() {
                                     <thead>
                                         <tr className="border-b border-amber-500/30 text-xs font-magix uppercase tracking-wider text-amber-300/80">
                                             <th className="py-2.5 px-3">Adversaire</th>
+                                            <th className="py-2.5 px-3">Date</th>
                                             <th className="py-2.5 px-3 text-right">Résultat</th>
                                         </tr>
                                     </thead>
@@ -524,9 +609,12 @@ export default function Lobby() {
                                         {gameLogs.map((log, index) => {
                                             const { label, badgeClass } = formatGameLogResult(log.result);
                                             return (
-                                                <tr key={`${log.adversaire ?? "log"}-${index}`} className="hover:bg-stone-900/60 transition-colors">
+                                                <tr key={log.id ?? `${log.adversaire ?? "log"}-${index}`} className="hover:bg-stone-900/60 transition-colors">
                                                     <td className="py-2.5 px-3 text-amber-100 font-medium">
                                                         {log.adversaire ?? "Inconnu"}
+                                                    </td>
+                                                    <td className="py-2.5 px-3 text-xs text-stone-400 whitespace-nowrap">
+                                                        {formatGameLogDate(log.created_at)}
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right">
                                                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}`}>
