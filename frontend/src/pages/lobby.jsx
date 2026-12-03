@@ -10,15 +10,16 @@ export default function Lobby() {
     const [key, setKey] = useState("");
     const chatRef = useRef(null);
 
-    const handleGamePVP = evt => {
+    const handleGame = (evt, type) => {
       evt.preventDefault();
       if (zoomingTarget) return;
 
+      const isPvp = type === "PVP";
       setErrorMessage("");
-      setZoomingTarget("pvp");
+      setZoomingTarget(isPvp ? "pvp" : "training");
 
       let formData = new FormData();
-      formData.append("type", "PVP");
+      formData.append("type", type);
 
       const startTime = Date.now();
       const minAnimationTime = 1600;
@@ -29,7 +30,11 @@ export default function Lobby() {
           })
           .then(reponse => reponse.json())
           .then(result => {
-              if (result === "JOINED_PVP" || result === "CREATED_PVP") {
+              const isValid = isPvp
+                  ? (result === "JOINED_PVP" || result === "CREATED_PVP")
+                  : result === "JOINED_TRAINING";
+
+              if (isValid) {
                   setIsSuccess(true);
                   const elapsed = Date.now() - startTime;
                   const remaining = Math.max(0, minAnimationTime - elapsed);
@@ -38,7 +43,11 @@ export default function Lobby() {
                   }, remaining);
               } else {
                   setZoomingTarget(null);
-                  setErrorMessage("Impossible de rejoindre la partie PVP");
+                  setErrorMessage(
+                      isPvp
+                          ? "Impossible de rejoindre la partie PVP"
+                          : "Impossible de rejoindre l'entraînement"
+                  );
               } 
           })
           .catch(() => {
@@ -47,42 +56,7 @@ export default function Lobby() {
           });
     };
 
-    const handleGameTraining = evt => {
-      evt.preventDefault();
-      if (zoomingTarget) return;
-
-      setErrorMessage("");
-      setZoomingTarget("training");
-
-      let formData = new FormData();
-      formData.append("type", "TRAINING");
-
-      const startTime = Date.now();
-      const minAnimationTime = 1600;
-
-      fetch("/api/game-auto-match.php", {
-              method: "POST",
-              body: formData,
-          })
-          .then(reponse => reponse.json())
-          .then(result => {
-              if (result === "JOINED_TRAINING") {
-                  setIsSuccess(true);
-                  const elapsed = Date.now() - startTime;
-                  const remaining = Math.max(0, minAnimationTime - elapsed);
-                  setTimeout(() => {
-                      navigate("/gamePVP");
-                  }, remaining);
-              } else {
-                  setZoomingTarget(null);
-                  setErrorMessage("Impossible de rejoindre l'entraînement");
-              } 
-          })
-          .catch(() => {
-              setZoomingTarget(null);
-              setErrorMessage("Erreur de connexion au serveur de jeu");
-          });
-    };
+   
     useEffect(() => {
         fetch("/api/lobby.php")
             .then(reponse => reponse.json())
@@ -105,7 +79,7 @@ export default function Lobby() {
             hideIcons : false,
             inputBackgroundColor : "rgba(28, 25, 23, 0.95)",
             inputFontColor : "#fef3c7",
-            height : "356px",
+            height : "240px",
             padding: "6px",
             memberListFontColor : "#fbbf24",
             borderColor : "rgba(217, 119, 6, 0.4)",
@@ -187,7 +161,7 @@ export default function Lobby() {
                             type="button"
                             disabled={!!zoomingTarget}
                             className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-stone-950 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:via-yellow-300 hover:to-amber-300 border-2 border-amber-300/70 shadow-[0_0_25px_rgba(245,158,11,0.5),0_0_50px_rgba(245,158,11,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.8),0_0_60px_rgba(245,158,11,0.45)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer disabled:cursor-default"
-                            onClick={handleGamePVP}
+                            onClick={evt => handleGame(evt, "PVP")}
                         >
                             Jouer
                         </button>
@@ -215,7 +189,7 @@ export default function Lobby() {
                             type="button"
                             disabled={!!zoomingTarget}
                             className="px-9 py-3 rounded-xl font-magix font-extrabold text-sm sm:text-base tracking-widest uppercase text-amber-200 bg-stone-950/85 hover:bg-stone-900 border-2 border-amber-500/60 hover:border-amber-400 shadow-[0_0_20px_rgba(0,0,0,0.8),0_0_25px_rgba(217,119,6,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.4)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md disabled:cursor-default"
-                            onClick={handleGameTraining} 
+                            onClick={evt => handleGame(evt, "TRAINING")} 
                         >
                             Pratique
                         </button>
@@ -276,7 +250,7 @@ export default function Lobby() {
                     <iframe 
                         ref={chatRef} 
                         width={700} 
-                        height={365} 
+                        height={240} 
                         onLoad={applyStyles} 
                         src={`https://magix.apps-de-cours.com/server/chat/${key}`}
                         className="block border-none max-w-full"
